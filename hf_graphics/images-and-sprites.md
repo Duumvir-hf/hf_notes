@@ -29,6 +29,62 @@ Animation dinpro_200_black
 * Editor art is in `Editor1.res`: `shpwrk_back` 1920x1391, `shpwrk_back_eng`, `shpwrk_inv_frame` 1659x239, `shpwrk_slide` 1659x58.
 * About 1100 Animations over `Background1`-`6`, `Hall3`-`8`, `Static4`-`7`, `Midground1`-`3`, `Desk1` (43), `Mapmode7` (87), `Fnt2` (3) and others.
 
+## `Media/Tex` PNGs use indexed texture bindings and a 4096 x 4096 coordinate space [code+file+game, 2026-11-29]
+
+`Init_HGE` (`0x1401ad080`) creates the media manager, parses `Media/media.res` and its includes, then calls
+`Texture_LoadAllFromFolder` (`0x140170e30`) with `Media_res` (`0x143a119e8`), the folder string `Media/Tex`
+(`0x14036aeb8`) and the D3D engine (`0x143a13950`). That is the **only** call site of that function (one xref to
+the folder string). It enumerates **`Media/Tex/*.png`** (non-recursive), then runs an OpenMP worker
+(`0x140170b90`, passed to `_vcomp_fork` at `0x1401718b2`) which loads each image through
+`TextureSingle_CreateFromMemory` (`0x1400852b0`). That helper passes a null load-info pointer to
+`D3DX11CreateTextureFromMemory` and creates a shader resource view of the resulting texture.
+The loader parses the filename's trailing integer with `atoi`, subtracts one, and collects the
+individual texture pointers and shader resource views in parallel arrays (`0x140171aec`–`0x140171b10`).
+
+* all 42 files in the reported 2026-11-29 sample were **4096 x 4096**, including mod art.
+  `TextureArray_GetFixedDimension` (`0x140170b80`) returns
+  `4096.0f` (`0x45800000`) from *both* the width and the height slot of the `TextureArray` vtable
+  (`0x140366628`, class COL `0x14037e898`). This is the size exposed to sprite code; it does not establish
+  that the underlying PNG is resampled.
+* per loaded PNG the scan allocates a **0x28-byte wrapper**: the shader resource view array pointer at
+  `+0x08` and `+0x18`, binding count at `+0x20`, binding index at `+0x24`, and `+0x10 = 1` marks the indexed form.
+* `ShaderDefault_EmitVerticesA` (`0x14008ce70`) reads `+0x10` and then uses `*(int*)(texture + 0x24) + 0.5` as the
+  vertex's third coordinate. `Shaders/Default_ps.hlsl` uses it to select a binding in `Texture2D _base[32]`
+  and samples that texture with `tex.xy`. A texture with no array membership gets `0.5`, selecting binding 0.
+* a sprite built from such a wrapper reports the fixed size to `Gfx_GetTextureWidth/Height` (`0x14016cd30` /
+  `0x14016cd10`) - `hf-dynamic-hud` logged `texture size used 4096x4096` for its 1060 x 338 art, and the
+  `TextureArray` getters return the same 4096 constant, regardless of the backing file size.
+
+Consequence for a mod that ships its own art: an `Animation` whose `rect` is written in *art* pixels is turned into
+UV `rect / 4096`, so a 1060 x 338 PNG dropped in as `Media/Tex/<name>.png` drew as a **~4x magnified crop of its own
+top-left corner** (`hf-dynamic-hud` v1.1.0, two play builds, 2026-11-29). One working recipe and one candidate:
+
+* **ship the art as a 4096² canvas with the picture at 1:1 in the top-left corner** - this is what
+  `hf-dynamic-hud` 1.1.0+ does (`art/build_atlas.ps1`); the file matches the sprite coordinate space and `rect = 0,0,<w>,<h>` is
+  correct in art pixels, and it is verified in play;
+* **candidate, untested:** keep the PNG **out of `Media/Tex`**. `Media/Tex_Extra/` holds the engine's standalone
+  textures (`Post_lamp`, `Post_lamp_02`, `tv_screen_01/02` at 33 KB - 1.2 MB, i.e. *not* 4096², declared by
+  `Media/Tex_Extra/Extra.res` and included from `media.res` line 1), the exe contains no `Tex_Extra` string, and
+  the one `Texture_LoadAllFromFolder` call site scans `Media/Tex` only - so a `Texture` block there *should* give a
+  plain 2D texture, but nobody has drawn one yet.
+
+## A free `media.res` include slot: `Media/Tex/Midground6.res` [file, 2026-11-29]
+
+`Media/media.res` line 50 is `Include Media/Tex/Midground6.res`, and **vanilla 1.163 ships no such file** - the
+include simply fails silently. A data mod can therefore add `Media/Tex/Midground6.res` (plus its PNG) and have it
+parsed like vanilla art, **without editing any game file**. That is the cleanest way to add a texture to 1.163:
+`Texture Midground6 { filename = Media/Tex/Midground6.png }` + `Animation <name> { texture = Midground6 ... }`.
+Point `filename` at any path - the file only has to exist where the HGE file loader can read it.
+
+## `hotspot = 0,0` is replaced by the rect centre [game, 2026-11-29]
+
+The 2026-11-29 scan found no `0,0` among 2254 `hotspot` entries in `Media/Tex/*.res`. In the play test,
+an `Animation` with `rect = 0,0,1060,338` and `hotspot = 0,0` drew shifted by exactly `(-530,-169)`,
+half its size. The observed behaviour is therefore "the hotspot defaults to the rect centre"; *where* that happens -
+the `.res` parser filling the field, or `Gfx_QuadRenderEx` treating a zero hotspot as centred - is not pinned down,
+only the effect. Declare a real hotspot (the centre is the vanilla convention) and remember that `Gfx_QuadRenderEx`
+(`0x140172aa0`) places the **hotspot**, not the top-left corner.
+
 ## Resource getters [code]
 Looked up by resource type through `CopyNameIntoMedia_` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
 
@@ -47,7 +103,7 @@ A `GetSprite` (type 7) wrapper was **not found**; the game seems to use Animatio
 |---|---|
 | quad: 4 vertices, stride `0x58` | start of the object |
 | vertex colour | `+0x18` of each vertex (`SetColor` `0x140172ae0`: all four when index is -1, writes `+0x18`, `+0x70`, `+0xc8`, `+0x120`; else `index*0x58+0x18`) |
-| blend | `+0x168` (set by `hgeFont::SetBlendMode`) |
+| blend | `+0x168`, 32-bit flags (also set by `hgeFont::SetBlendMode`) — see [sprite blend flags](sprite-blend-byte.md) |
 | width / height | `+0x188` / `+0x18c` |
 | hotspot x / y | `+0x198` / `+0x19c` |
 

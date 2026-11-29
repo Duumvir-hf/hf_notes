@@ -32,10 +32,10 @@ existing data directory, linked below rather than duplicated.
 |---|---|
 | Frame and scene layers | [Overview](frame-overview.md), [pipeline](render-pipeline.md), [editor frame](editor-frame.md) |
 | Fonts and text | [Font inventory, metrics and samples](fonts.md) |
-| Images and resources | [Sprites and resource getters](images-and-sprites.md) |
+| Images and resources | [Sprites, resource getters, and `Media/Tex` texture bindings](images-and-sprites.md), [sprite blend flags and HUD opacity](sprite-blend-byte.md) |
 | Native controls | [Early construction evidence](gui-elements.md), [pre-combat screen](precombat-screen.md) |
 | Click routing | [ClickFunc](click-func.md), [archived analysis/corrections](click-func-analysis.md) |
-| Combat HUD | [Callouts and colours](battle-hud-callouts.md), [ship panels](battle-ship-panels.md) |
+| Combat HUD | [Callouts and colours](battle-hud-callouts.md), [ship panels](battle-ship-panels.md), [the panel's render pass: target clear, composites, sprite path](battle-panel-render-pass.md) |
 | Probe observations | [Seam tests](seam-test-run-1.md), [UI events and screens](ui-events-and-screens.md) |
 | Raw evidence | [GUI capture](../docs/data/rendering/gui-dump-precombat-ammo-2026-10-16.txt), [ClickFunc catalog](../docs/data/rendering/clickfunc-elements.tsv) |
 | Engine, shaders and assets | [HGE interface](../docs/engine-hge.md), [native structures](../docs/structures.md), [formats](../docs/formats.md), [content](../docs/content.md) |
