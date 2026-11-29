@@ -29,6 +29,47 @@ Animation dinpro_200_black
 * Editor art is in `Editor1.res`: `shpwrk_back` 1920x1391, `shpwrk_back_eng`, `shpwrk_inv_frame` 1659x239, `shpwrk_slide` 1659x58.
 * About 1100 Animations over `Background1`-`6`, `Hall3`-`8`, `Static4`-`7`, `Midground1`-`3`, `Desk1` (43), `Mapmode7` (87), `Fnt2` (3) and others.
 
+## `Media/Tex` PNGs are slices of one 4096 x 4096 texture array [code+file+game, 2026-11-29]
+
+`Init_HGE` (`0x1401ad080`) creates the media manager, parses `Media/media.res` and its includes, then calls
+`Texture_LoadAllFromFolder` (`0x140170e30`) with `Media_res` (`0x143a119e8`), the folder string `Media/Tex`
+(`0x14036aeb8`) and the D3D engine (`0x143a13950`). That scan enumerates **`Media/Tex/*.png`** (non-recursive),
+parses each name's trailing integer with `atoi` and stores the image as a **slice of one texture array**:
+
+* every `Media/Tex/*.png` is **4096 x 4096** (all of them, checked 2026-11-29), and the array's slice size is
+  4096 x 4096 too, so a smaller image put in that folder is **resampled into a 4096² box**;
+* per PNG the scan allocates a **0x28-byte slice wrapper**: owner texture `+0x08`, slice count `+0x20`,
+  slice index `+0x24`, and `+0x10 = 1` marks "this is an array slice";
+* `ShaderDefault_EmitVerticesA` (`0x14008ce70`) reads `+0x10` and then uses `*(int*)(texture + 0x24) + 0.5` as the
+  vertex's third coordinate, i.e. the slice of `Texture2D _base[32]` (`Shaders/Default_ps.hlsl`), not a mip level;
+* a sprite built from such a slice reports the **array's** size to `Gfx_GetTextureWidth/Height` (`0x14016cd30` /
+  `0x14016cd10`), because the wrapper's width/height virtuals forward to the owner.
+
+Consequence for a mod that ships its own art: an `Animation` whose `rect` is written in *art* pixels is turned into
+UV `rect / 4096`, so a 1060 x 338 PNG dropped in as `Media/Tex/<name>.png` drew as a **~4x magnified crop of its own
+top-left corner** (`hf-dynamic-hud` v1.1.0, two play builds, 2026-11-29). Two working recipes:
+
+* ship the art as a **4096² canvas with the picture at 1:1 in the top-left corner** (the resample is then a no-op and
+  `rect = 0,0,<w>,<h>` is correct in art pixels), or
+* keep the PNG **out of `Media/Tex`** - `Media/Tex_Extra/` holds the engine's standalone textures (`Post_lamp`,
+  `Post_lamp_02`, `tv_screen_01/02`, declared by `Media/Tex_Extra/Extra.res`, included from `media.res` line 1) and
+  is not scanned by `Texture_LoadAllFromFolder`, so a `Texture` block there gives a plain 2D texture.
+
+## A free `media.res` include slot: `Media/Tex/Midground6.res` [file, 2026-11-29]
+
+`Media/media.res` line 50 is `Include Media/Tex/Midground6.res`, and **vanilla 1.163 ships no such file** - the
+include simply fails silently. A data mod can therefore add `Media/Tex/Midground6.res` (plus its PNG) and have it
+parsed like vanilla art, **without editing any game file**. That is the cleanest way to add a texture to 1.163:
+`Texture Midground6 { filename = Media/Tex/Midground6.png }` + `Animation <name> { texture = Midground6 ... }`.
+Point `filename` at any path - the file only has to exist where the HGE file loader can read it.
+
+## `hotspot = 0,0` is replaced by the rect centre [game, 2026-11-29]
+
+No vanilla `.res` uses a zero hotspot (2254 `hotspot` lines checked across `Media/Tex/*.res`), and the parser
+substitutes the rect's centre when it sees one: an `Animation` with `rect = 0,0,1060,338` and `hotspot = 0,0` drew
+shifted by exactly `(-530,-169)`, half its size. Declare a real hotspot (the centre is the vanilla convention) and
+remember that `Gfx_QuadRenderEx` (`0x140172aa0`) places the **hotspot**, not the top-left corner.
+
 ## Resource getters [code]
 Looked up by resource type through `CopyNameIntoMedia_` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
 
