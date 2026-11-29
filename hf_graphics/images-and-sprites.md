@@ -29,43 +29,38 @@ Animation dinpro_200_black
 * Editor art is in `Editor1.res`: `shpwrk_back` 1920x1391, `shpwrk_back_eng`, `shpwrk_inv_frame` 1659x239, `shpwrk_slide` 1659x58.
 * About 1100 Animations over `Background1`-`6`, `Hall3`-`8`, `Static4`-`7`, `Midground1`-`3`, `Desk1` (43), `Mapmode7` (87), `Fnt2` (3) and others.
 
-## `Media/Tex` PNGs are slices of one 4096 x 4096 texture array [code+file+game, 2026-11-29]
+## `Media/Tex` PNGs use indexed texture bindings and a 4096 x 4096 coordinate space [code+file+game, 2026-11-29]
 
 `Init_HGE` (`0x1401ad080`) creates the media manager, parses `Media/media.res` and its includes, then calls
 `Texture_LoadAllFromFolder` (`0x140170e30`) with `Media_res` (`0x143a119e8`), the folder string `Media/Tex`
 (`0x14036aeb8`) and the D3D engine (`0x143a13950`). That is the **only** call site of that function (one xref to
-the folder string), and it enumerates **`Media/Tex/*.png`** (non-recursive), parses each name's trailing integer
-with `atoi` and registers it in the media map as a slice index:
+the folder string). It enumerates **`Media/Tex/*.png`** (non-recursive), then runs an OpenMP worker
+(`0x140170b90`, passed to `_vcomp_fork` at `0x1401718b2`) which loads each image through
+`TextureSingle_CreateFromMemory` (`0x1400852b0`). That helper passes a null load-info pointer to
+`D3DX11CreateTextureFromMemory` and creates a shader resource view of the resulting texture.
+The loader parses the filename's trailing integer with `atoi`, subtracts one, and collects the
+individual texture pointers and shader resource views in parallel arrays (`0x140171aec`–`0x140171b10`).
 
-* every `Media/Tex/*.png` is **4096 x 4096** (42 of 42 checked 2026-11-29, ours included), and the array's slice
-  size is 4096 x 4096 **because it is a constant**: `TextureArray_GetFixedDimension` (`0x140170b80`) returns
+* all 42 files in the reported 2026-11-29 sample were **4096 x 4096**, including mod art.
+  `TextureArray_GetFixedDimension` (`0x140170b80`) returns
   `4096.0f` (`0x45800000`) from *both* the width and the height slot of the `TextureArray` vtable
-  (`0x140366628`, class COL `0x14037e898`). A smaller image put in that folder is therefore **resampled into a
-  4096² box**;
-* per PNG the scan allocates a **0x28-byte slice wrapper**: owner texture `+0x08`, slice count `+0x20`,
-  slice index `+0x24`, and `+0x10 = 1` marks "this is an array slice";
+  (`0x140366628`, class COL `0x14037e898`). This is the size exposed to sprite code; it does not establish
+  that the underlying PNG is resampled.
+* per loaded PNG the scan allocates a **0x28-byte wrapper**: the shader resource view array pointer at
+  `+0x08` and `+0x18`, binding count at `+0x20`, binding index at `+0x24`, and `+0x10 = 1` marks the indexed form.
 * `ShaderDefault_EmitVerticesA` (`0x14008ce70`) reads `+0x10` and then uses `*(int*)(texture + 0x24) + 0.5` as the
-  vertex's third coordinate - `index + 0.5`, the slice-centre texel coordinate of `Texture2D _base[32]`
-  (`Shaders/Default_ps.hlsl`), not a mip level. A texture with no array membership gets `0.5`, i.e. slice 0;
-* a sprite built from such a slice reports the **array's** size to `Gfx_GetTextureWidth/Height` (`0x14016cd30` /
+  vertex's third coordinate. `Shaders/Default_ps.hlsl` uses it to select a binding in `Texture2D _base[32]`
+  and samples that texture with `tex.xy`. A texture with no array membership gets `0.5`, selecting binding 0.
+* a sprite built from such a wrapper reports the fixed size to `Gfx_GetTextureWidth/Height` (`0x14016cd30` /
   `0x14016cd10`) - `hf-dynamic-hud` logged `texture size used 4096x4096` for its 1060 x 338 art, and the
-  `TextureArray` getters return the same 4096 constant, so the size is the slice's, never the file's.
-
-**Correction (2026-11-29, review of this section):** the original wording said that scan "stores the image as a
-slice of one texture array". It does not - `Texture_LoadAllFromFolder` creates no texture and calls no D3D or
-D3DX function at all (callees: `FindFirstFileA`/`FindNextFileA`, `atoi`, the string helpers, an RB-tree insert, a
-vector resize, `New`, `memcmp`/`memcpy`/`memmove`); it only builds the name -> index table and the 0x28-byte
-wrapper. The texture itself, its array membership and the resample into 4096² are the media/URTexture path:
-`Media_EnsureTexture` (`0x140179460`), `URTexture_EnsureCreated` (`0x140170420`),
-`URTexture_ParseResourceBlock` (`0x14017b380`), `D3DX11CreateTextureFromMemory` (`0x140333f99`),
-`TextureSingle_CreateFromMemory` (`0x1400852b0`).
+  `TextureArray` getters return the same 4096 constant, regardless of the backing file size.
 
 Consequence for a mod that ships its own art: an `Animation` whose `rect` is written in *art* pixels is turned into
 UV `rect / 4096`, so a 1060 x 338 PNG dropped in as `Media/Tex/<name>.png` drew as a **~4x magnified crop of its own
 top-left corner** (`hf-dynamic-hud` v1.1.0, two play builds, 2026-11-29). One working recipe and one candidate:
 
 * **ship the art as a 4096² canvas with the picture at 1:1 in the top-left corner** - this is what
-  `hf-dynamic-hud` 1.1.0+ does (`art/build_atlas.ps1`); the resample is then a no-op and `rect = 0,0,<w>,<h>` is
+  `hf-dynamic-hud` 1.1.0+ does (`art/build_atlas.ps1`); the file matches the sprite coordinate space and `rect = 0,0,<w>,<h>` is
   correct in art pixels, and it is verified in play;
 * **candidate, untested:** keep the PNG **out of `Media/Tex`**. `Media/Tex_Extra/` holds the engine's standalone
   textures (`Post_lamp`, `Post_lamp_02`, `tv_screen_01/02` at 33 KB - 1.2 MB, i.e. *not* 4096², declared by
@@ -83,8 +78,8 @@ Point `filename` at any path - the file only has to exist where the HGE file loa
 
 ## `hotspot = 0,0` is replaced by the rect centre [game, 2026-11-29]
 
-No vanilla `.res` uses a zero hotspot (2254 `hotspot` lines checked across `Media/Tex/*.res` on 2026-11-29, zero
-with `0,0`), and an `Animation` with `rect = 0,0,1060,338` and `hotspot = 0,0` drew shifted by exactly `(-530,-169)`,
+The 2026-11-29 scan found no `0,0` among 2254 `hotspot` entries in `Media/Tex/*.res`. In the play test,
+an `Animation` with `rect = 0,0,1060,338` and `hotspot = 0,0` drew shifted by exactly `(-530,-169)`,
 half its size. The observed behaviour is therefore "the hotspot defaults to the rect centre"; *where* that happens -
 the `.res` parser filling the field, or `Gfx_QuadRenderEx` treating a zero hotspot as centred - is not pinned down,
 only the effect. Declare a real hotspot (the centre is the vanilla convention) and remember that `Gfx_QuadRenderEx`
