@@ -35,7 +35,7 @@ existing data directory, linked below rather than duplicated.
 | Images and resources | [Sprites, resource getters, and the `Media/Tex` 4096² texture-slice array](images-and-sprites.md) |
 | Native controls | [Early construction evidence](gui-elements.md), [pre-combat screen](precombat-screen.md) |
 | Click routing | [ClickFunc](click-func.md), [archived analysis/corrections](click-func-analysis.md) |
-| Combat HUD | [Callouts and colours](battle-hud-callouts.md), [ship panels](battle-ship-panels.md) |
+| Combat HUD | [Callouts and colours](battle-hud-callouts.md), [ship panels](battle-ship-panels.md), [the panel's render pass: target clear, composites, sprite path](battle-panel-render-pass.md) |
 | Probe observations | [Seam tests](seam-test-run-1.md), [UI events and screens](ui-events-and-screens.md) |
 | Raw evidence | [GUI capture](../docs/data/rendering/gui-dump-precombat-ammo-2026-10-16.txt), [ClickFunc catalog](../docs/data/rendering/clickfunc-elements.tsv) |
 | Engine, shaders and assets | [HGE interface](../docs/engine-hge.md), [native structures](../docs/structures.md), [formats](../docs/formats.md), [content](../docs/content.md) |

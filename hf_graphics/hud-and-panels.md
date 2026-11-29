@@ -51,6 +51,11 @@ graphics should take a world point/label, not know weapon trajectory rules.
 
 ## Ship panels: possible, but keep experimental/advanced
 
+The panel pass has its own reference page now - [the panel's render
+pass](battle-panel-render-pass.md) - which covers the target clear that paints the panels' backdrop,
+the three full-panel composites (only `mid` runs in a battle), the text coordinate space `mid` sets up,
+and the `Gfx_QuadSetGeometry` sprite path.
+
 `ally_panels.rs` reuses `DrawBattleShipPanel(surface_a, surface_b, mode)`
 at `0x1402fde80`, mode 3 (native target view).
 Current flow:
