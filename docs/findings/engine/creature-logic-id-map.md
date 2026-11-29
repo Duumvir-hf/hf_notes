@@ -18,8 +18,17 @@ Tag **[V]** (jump and byte tables read from the image). `creatureLogic` is vtabl
 | 150 | `0x140033e0b` | not read |
 | 160 | `0x14003409f` | **proximity shell** (`_PROXY`): 150 range, 36 deg cone, 5..15 fragments; weapons-index.md s5.5 |
 | 190 | `0x1400342a1` | **rocket-burst bomblet** (made by `FUN_14001c890`); weapons-index.md s5.6 |
-| 200 | `0x140035652` | **hull stabiliser** (hull-stabiliser-engine-logic.md, hull-stabiliser-coupling.md) |
-| 210 | `0x1400357d6` | not read |
-| 400 | `0x140038767` | rotor / helicopter-style motor (commands 400) |
+| 200 | `0x140035652` | **Hull stabiliser** (`MDL_ENGINE_01`–`05`). Uses `Stats.m_mdl_at` to scale and cap torque; see [engine logic](../physics/hull-stabiliser-engine-logic.md). |
+| 210 | `0x1400357d6` | **Escape pod** (`MDL_EVAC`). Attitude/velocity controller; leaving the level bounds triggers teardown. |
+| 400 | `0x140038767` | **Landing legs** (`MDL_LEG_01`–`04`). Direct branch at `0x140033c28`; the motor block is gated by the landing/arcade flags. |
 | all other ids | `0x14004501f` | nothing |
 | 550 | `0x140038d8d` (via `0x140038d63` table) | **debris fragment** from `Body_DieExplode`; weapons-index.md s5.7 |
+
+## Engine, escape pod and landing-leg cases
+
+`Libraries/parts.seria` supplies the `m_logic` assignments in the table. `Libraries/OL.seria` supplies the separate `m_mdl_at` stat.
+
+* **200:** `GetMdlAt` (`0x140048720`) reads `Stats+0x100`. The case can call `Body_AddTorque` once per engine logic tick, subject to its guards. The angle term is enabled only when both thrust banks are active and the angle gain is nonzero.
+* **210:** `Body_IsInsideLevelBounds` (`0x14021ccb0`) is followed by a conditional call to `Creature_OnDestroyed` (`0x140210620`) when outside. Control then falls through to the same controller block as the in-bounds path.
+* **400:** when any of `0x147fc6fd4`, `0x147fc6fb7` or `0x147fc6f82` is set and the other guards pass, the case scans the part's joint list at `part+0x230`. It uses the attached joints' angle limits and drives their motors through `Joint_SetMotor` (`0x1401949d0`). The flag checks gate this motor block; the case has a shared tail at `0x140038b71`.
+* Earlier 1.151 analysis (2026-11-25) reports case addresses `0x1400342d9`, `0x14003447a` and `0x1400372a6`, respectively.
