@@ -33,27 +33,45 @@ Animation dinpro_200_black
 
 `Init_HGE` (`0x1401ad080`) creates the media manager, parses `Media/media.res` and its includes, then calls
 `Texture_LoadAllFromFolder` (`0x140170e30`) with `Media_res` (`0x143a119e8`), the folder string `Media/Tex`
-(`0x14036aeb8`) and the D3D engine (`0x143a13950`). That scan enumerates **`Media/Tex/*.png`** (non-recursive),
-parses each name's trailing integer with `atoi` and stores the image as a **slice of one texture array**:
+(`0x14036aeb8`) and the D3D engine (`0x143a13950`). That is the **only** call site of that function (one xref to
+the folder string), and it enumerates **`Media/Tex/*.png`** (non-recursive), parses each name's trailing integer
+with `atoi` and registers it in the media map as a slice index:
 
-* every `Media/Tex/*.png` is **4096 x 4096** (all of them, checked 2026-11-29), and the array's slice size is
-  4096 x 4096 too, so a smaller image put in that folder is **resampled into a 4096² box**;
+* every `Media/Tex/*.png` is **4096 x 4096** (42 of 42 checked 2026-11-29, ours included), and the array's slice
+  size is 4096 x 4096 **because it is a constant**: `TextureArray_GetFixedDimension` (`0x140170b80`) returns
+  `4096.0f` (`0x45800000`) from *both* the width and the height slot of the `TextureArray` vtable
+  (`0x140366628`, class COL `0x14037e898`). A smaller image put in that folder is therefore **resampled into a
+  4096² box**;
 * per PNG the scan allocates a **0x28-byte slice wrapper**: owner texture `+0x08`, slice count `+0x20`,
   slice index `+0x24`, and `+0x10 = 1` marks "this is an array slice";
 * `ShaderDefault_EmitVerticesA` (`0x14008ce70`) reads `+0x10` and then uses `*(int*)(texture + 0x24) + 0.5` as the
-  vertex's third coordinate, i.e. the slice of `Texture2D _base[32]` (`Shaders/Default_ps.hlsl`), not a mip level;
+  vertex's third coordinate - `index + 0.5`, the slice-centre texel coordinate of `Texture2D _base[32]`
+  (`Shaders/Default_ps.hlsl`), not a mip level. A texture with no array membership gets `0.5`, i.e. slice 0;
 * a sprite built from such a slice reports the **array's** size to `Gfx_GetTextureWidth/Height` (`0x14016cd30` /
-  `0x14016cd10`), because the wrapper's width/height virtuals forward to the owner.
+  `0x14016cd10`) - `hf-dynamic-hud` logged `texture size used 4096x4096` for its 1060 x 338 art, and the
+  `TextureArray` getters return the same 4096 constant, so the size is the slice's, never the file's.
+
+**Correction (2026-11-29, review of this section):** the original wording said that scan "stores the image as a
+slice of one texture array". It does not - `Texture_LoadAllFromFolder` creates no texture and calls no D3D or
+D3DX function at all (callees: `FindFirstFileA`/`FindNextFileA`, `atoi`, the string helpers, an RB-tree insert, a
+vector resize, `New`, `memcmp`/`memcpy`/`memmove`); it only builds the name -> index table and the 0x28-byte
+wrapper. The texture itself, its array membership and the resample into 4096² are the media/URTexture path:
+`Media_EnsureTexture` (`0x140179460`), `URTexture_EnsureCreated` (`0x140170420`),
+`URTexture_ParseResourceBlock` (`0x14017b380`), `D3DX11CreateTextureFromMemory` (`0x140333f99`),
+`TextureSingle_CreateFromMemory` (`0x1400852b0`).
 
 Consequence for a mod that ships its own art: an `Animation` whose `rect` is written in *art* pixels is turned into
 UV `rect / 4096`, so a 1060 x 338 PNG dropped in as `Media/Tex/<name>.png` drew as a **~4x magnified crop of its own
-top-left corner** (`hf-dynamic-hud` v1.1.0, two play builds, 2026-11-29). Two working recipes:
+top-left corner** (`hf-dynamic-hud` v1.1.0, two play builds, 2026-11-29). One working recipe and one candidate:
 
-* ship the art as a **4096² canvas with the picture at 1:1 in the top-left corner** (the resample is then a no-op and
-  `rect = 0,0,<w>,<h>` is correct in art pixels), or
-* keep the PNG **out of `Media/Tex`** - `Media/Tex_Extra/` holds the engine's standalone textures (`Post_lamp`,
-  `Post_lamp_02`, `tv_screen_01/02`, declared by `Media/Tex_Extra/Extra.res`, included from `media.res` line 1) and
-  is not scanned by `Texture_LoadAllFromFolder`, so a `Texture` block there gives a plain 2D texture.
+* **ship the art as a 4096² canvas with the picture at 1:1 in the top-left corner** - this is what
+  `hf-dynamic-hud` 1.1.0+ does (`art/build_atlas.ps1`); the resample is then a no-op and `rect = 0,0,<w>,<h>` is
+  correct in art pixels, and it is verified in play;
+* **candidate, untested:** keep the PNG **out of `Media/Tex`**. `Media/Tex_Extra/` holds the engine's standalone
+  textures (`Post_lamp`, `Post_lamp_02`, `tv_screen_01/02` at 33 KB - 1.2 MB, i.e. *not* 4096², declared by
+  `Media/Tex_Extra/Extra.res` and included from `media.res` line 1), the exe contains no `Tex_Extra` string, and
+  the one `Texture_LoadAllFromFolder` call site scans `Media/Tex` only - so a `Texture` block there *should* give a
+  plain 2D texture, but nobody has drawn one yet.
 
 ## A free `media.res` include slot: `Media/Tex/Midground6.res` [file, 2026-11-29]
 
@@ -65,10 +83,12 @@ Point `filename` at any path - the file only has to exist where the HGE file loa
 
 ## `hotspot = 0,0` is replaced by the rect centre [game, 2026-11-29]
 
-No vanilla `.res` uses a zero hotspot (2254 `hotspot` lines checked across `Media/Tex/*.res`), and the parser
-substitutes the rect's centre when it sees one: an `Animation` with `rect = 0,0,1060,338` and `hotspot = 0,0` drew
-shifted by exactly `(-530,-169)`, half its size. Declare a real hotspot (the centre is the vanilla convention) and
-remember that `Gfx_QuadRenderEx` (`0x140172aa0`) places the **hotspot**, not the top-left corner.
+No vanilla `.res` uses a zero hotspot (2254 `hotspot` lines checked across `Media/Tex/*.res` on 2026-11-29, zero
+with `0,0`), and an `Animation` with `rect = 0,0,1060,338` and `hotspot = 0,0` drew shifted by exactly `(-530,-169)`,
+half its size. The observed behaviour is therefore "the hotspot defaults to the rect centre"; *where* that happens -
+the `.res` parser filling the field, or `Gfx_QuadRenderEx` treating a zero hotspot as centred - is not pinned down,
+only the effect. Declare a real hotspot (the centre is the vanilla convention) and remember that `Gfx_QuadRenderEx`
+(`0x140172aa0`) places the **hotspot**, not the top-left corner.
 
 ## Resource getters [code]
 Looked up by resource type through `CopyNameIntoMedia_` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.

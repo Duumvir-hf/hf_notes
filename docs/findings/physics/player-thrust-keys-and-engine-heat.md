@@ -158,5 +158,26 @@ Engine_ServoUpdate(part, cmd):   c = wrap_0_2pi(cmd.angle[+4]); p = wrap_0_2pi(p
 | 1 | `0x140029ab9` `ADDSS XMM10,[R15+0x17fc]` | `0x140029ac2` `MOVSS [R15+0x17fc],XMM10` | `0x140029acb`, a `JMP` to `0x140029ae3` |
 | 2 | `0x140029ad1` `ADDSS XMM10,[R15+0x1800]` | `0x140029ada` `MOVSS [R15+0x1800],XMM10` | `0x140029ae3` |
 
-At both sites `R15` = the creature, `RSI` = the engine part and **XMM10 = F**, the corrected force about to be summed, so detouring the 18-byte add+store pair (move XMM10 to a GPR, replay both instructions, then call a recorder) yields an exact per-engine, per-bank force without recomputing F - the bank is simply the site that was hooked. Two constraints: the store has to be replayed **before** the callback because a Windows-ABI call clobbers XMM10 (patchy's `preserved_call` only saves XMM0-XMM5), and `RSP` is 0 mod 16 there (`Engine_ApplyThrustForce` pushes 8 registers and subtracts `0x168`), so a mid-function detour needs no alignment padding.
-**14.2 Swivel vs static is `part + 0x178 != 0` [V + game].** That is the pointer `Body_AddForceAtPoint` (0x14001b2c0, Body vtable `+0x170`) uses: the part's **own** b2 body when it has one, otherwise the master's body. A part mounted on the Frame is a fixture, not a body, so the field is zero - the same test `ship-bodies-fixtures-and-breakup.md` uses for "free body". Within the creature's `thrusters` list (`+0x1390`, stride 0x18, part at +8) this separates swivel engines from frame-mounted ones without touching `m_slot_type` or `Stats+0x108`. Play-checked 2026-11-29 with a Lightning (4 x NK-25 swivel, 2 x D-30S static): the four sums came out `7.2e7 / 7.2e7 / 3.2e7 / 3.2e7` for bank 1 swivel / bank 2 swivel / bank 1 static / bank 2 static, i.e. two swivel per bank and one static per bank [game, hf-dynamic-hud v1.1.0]. A block's non-boost maximum for a HUD dial is the sum of its engines' `Stats+0xf8` (`GetThrust` 0x1400487e0), which equals the force at full strength and `cos = 1`.
+At both sites `R15` = the creature, `RSI` = the engine part and **XMM10 = F**, the corrected force about to be summed, so detouring the 18-byte add+store pair (move XMM10 to a GPR, replay both instructions, then call a recorder) yields an exact per-engine, per-bank force without recomputing F - the bank is simply the site that was hooked. Two constraints: the store has to be replayed **before** the callback because a Windows-ABI call clobbers XMM10 (patchy's `preserved_call` only saves XMM0-XMM5), and `RSP` is 0 mod 16 there (`Engine_ApplyThrustForce` pushes 8 registers and subtracts `0x168`; re-checked 2026-11-29: `55 53 56 57 4154 4155 4156 4157` then `4881ec68010000`), so a mid-function detour needs no alignment padding.
+
+**Which bank an engine lands in is decided just before the sums (verified 2026-11-29) [V].** The same function walks the part's command list (`+0x370 .. +0x378`, int32 codes, `RDX` = cursor, `R9` = count) at `0x140029a91`: code `0x66` sets the bank-1 flag (`R8B`), otherwise `0x67` sets the bank-2 flag (`CL`, via `CMOVZ`), then `TEST R8B` sends it to `0x140029ab9` and `TEST CL` to `0x140029ad1`. **`0x66` wins when a list holds both**, which is why a mod that reads the command list must use the same precedence instead of "first command wins".
+**14.2 Swivel vs static is `part + 0x178 != 0` [V + game].** That is the pointer `Body_AddForceAtPoint` (0x14001b2c0, Body vtable `+0x170`) uses: the part's **own** b2 body when it has one, otherwise the master's body. A part mounted on the Frame is a fixture, not a body, so the field is zero - the same test `ship-bodies-fixtures-and-breakup.md` uses for "free body". Within the creature's `thrusters` list (`+0x1390`, stride 0x18, part at +8) this separates swivel engines from frame-mounted ones without touching `m_slot_type` or `Stats+0x108`.
+
+**What the play check actually showed (corrected 2026-11-29).** With a Lightning, all four blocks resolve and their
+**maxima** - each block's sum of `Stats+0xf8`, not an observed force - come out `7.2e7 / 7.2e7 / 3.2e7 / 3.2e7`
+(`gimbal bank 1 / gimbal bank 2 / static bank 1 / static bank 2`, the `hf-dynamic-hud` line
+`engine blocks gimbal … static … of max 72000000/72000000/32000000/32000000`). So the *classification* is
+play-verified: each bank has both a swivel and a static block, and the split is stable across frames.
+
+The recorded **forces** were `0.00` in every sample on record - 34 `Modloader/logs` sessions, 20 `engine blocks`
+lines, all `gimbal 0.00/0.00 static 0.00/0.00` - because the log line is written on the first battle frame, before
+the ship is throttled. The per-engine force value is therefore proven by construction (the hook sits on the
+`ADDSS`, so what it reports is what the game adds) but was **not** observed nonzero in play.
+
+The original entry also read the four maxima as "4 x NK-25 swivel, 2 x D-30S static ... two swivel per bank and one
+static per bank", which does not add up: 7.2e7 is four 1.8e7 engines per bank and 3.2e7 is two 1.6e7 engines per
+bank, i.e. 8 swivel and 4 static on the hull if those thrust numbers are right. Whether the Lightning really carries
+NK-25/D-30S is the mod author's reading of the design, not something these numbers establish.
+
+A block's non-boost maximum for a HUD dial is the sum of its engines' `Stats+0xf8` (`GetThrust` `0x1400487e0`),
+which equals the force at full strength and `cos = 1`.
