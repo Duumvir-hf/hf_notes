@@ -20,3 +20,8 @@ Read today in 1.163 ([code]); details of the occlusion model NOT decoded.
 * **Only ARMOUR parts (Stats category bit 0x2) cast shadows**: in the armour branch the call is `AreaDamage(part, ..., visibility * S * k)` with `k = clamp(S/5, 0, 1)` (small shells do little to armour) followed by the shadow subtraction. Non-armour parts take `visibility * S` and do NOT reduce the table. So the order is: the near armour plates shield everything behind them within their angular span; ordinary parts do not shield each other from the area blast.
 * The penetration chain is separate: parts flagged "in the shell's path" (centre within the shell radius of the ray, flag at record `+4`) take `strength * 4` direct damage (if alive and `part hp != 0`) and reduce `strength` by `part+0x2cc(max hp)/20`-ish (field `pfVar10[0xb3]`/20 for non-decoy parts) and by 10; this is how AP and big shells go through several parts in a line.
 * Result: area damage is a nearest-first shadow cast; to simulate: sort parts by distance, for each compute span from the two tangent directions, visibility from the table, damage, and only if armour subtract `min(1, hp/damage)` from the span.
+
+## Update 2026-12-01
+
+The blast's `radius`, its `damage scale` and the **visible explosion** are three different things: the radius and the scale are two separate registers of `Body_Explode` (`XMM13` and `XMM14`), and the picture on screen is not the airblast spawn inside that function at all — it is built later from a queued record and sized from the damage scale. Read [explosion-radius-falloff-and-visual.md](explosion-radius-falloff-and-visual.md) before touching any of the three; the airblast block at `0x14002b2c2`/`0x14002b422` does not run for ordinary shells.
+

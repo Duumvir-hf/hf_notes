@@ -103,6 +103,7 @@ One self-contained note per question; each ends with unknowns or a live-test rec
 | [docs/findings/combat/firing-and-shells.md](findings/combat/firing-and-shells.md) | `FireShell` dispatch, shell HP and lifetime, where projectile constants live |
 | [docs/findings/combat/guns-aim-reload-fire.md](findings/combat/guns-aim-reload-fire.md) | gun aim servo, reload (one round at a time), fire gates, AI burst cycle, spread, recoil |
 | [docs/findings/combat/blast-and-penetration.md](findings/combat/blast-and-penetration.md) | shell blast formula, armour shadows (360-bucket table), penetration chain, flare rule |
+| [docs/findings/combat/explosion-radius-falloff-and-visual.md](findings/combat/explosion-radius-falloff-and-visual.md) | radius and damage scale as two separate registers, the 12-byte fall-off block, **the visible explosion is a queued record sized from `explosive_power`** (`Body_Explode` → `World_ThermalPass` → `FX_SpawnExplosionDebris`), the `FX`/`HgeParticleSystemInfo` layout, projectile-body → ammo fingerprint |
 | [docs/findings/physics/ship-bodies-fixtures-and-breakup.md](findings/physics/ship-bodies-fixtures-and-breakup.md) | which parts get Box2D fixtures, vertex transform, centre of mass, tear-off, hull break-up |
 | [docs/findings/ships/ship-serializer.md](findings/ships/ship-serializer.md) | writing a ship to text with the game's own `SerializeToFile` |
 | [docs/findings/physics/landing-legs.md](findings/physics/landing-legs.md) | landing gear: leg parts, fold/deploy state machine, joints, collision and damage rules |
