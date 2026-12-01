@@ -1,6 +1,6 @@
 # Explosion radius, fall-off and the visible explosion (1.163)
 
-Status: read in Ghidra 2026-12-01 and **verified in play** the same day (the `hf_blast` mod).
+Status: read in Ghidra 2026-12-01 and **verified in play** the same day in `hf-customizable-explosion-radius` v1.0.0 (https://github.com/Duumvir-hf/hf-customizable-explosion-radius).
 Addresses are 1.163, image base `0x140000000`. Related: [blast-and-penetration.md](blast-and-penetration.md)
 (the damage chain and the armour shadows), [nuke-mechanics-1.163.md](nuke-mechanics-1.163.md).
 
