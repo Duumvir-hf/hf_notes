@@ -273,7 +273,7 @@ func	name_final	placeholders_v15	placeholders_v18	placeholders_final
 1401a5e40	rep_140197480_API-MS-WIN-CRT-HEAP-L1-1-0.DLL::free	0	0	0
 1401a5fc0	rep_140197600_API-MS-WIN-CRT-HEAP-L1-1-0.DLL::free	0	0	0
 1401a8710	rep_140198e70_LoadNameIntoMedia	0	0	0
-1401b1fb0	PlayRadioSound?	0	2	0
+1401b1fb0	String_BuildIndexedName	0	2	0
 1401b20f0	rep_1401a21c0_FastFail?	0	0	0
 1401bcab0	FUN_1401bcab0	0	0	0
 1401bfd00	CopyObject	0	0	0
