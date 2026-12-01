@@ -14,7 +14,7 @@ func	name	prototype_before_revert
 14011f550	FUN_14011f550	undefined __fastcall FUN_14011f550(FX * param_1, undefined4 param_2, undefined8 param_3)
 140161ae0	rep_140156670_API-MS-WIN-CRT-MATH-L1-1-0.DLL::ceilf	undefined __fastcall rep_140156670_API-MS-WIN-CRT-MATH-L1-1-0.DLL::ceilf(void * param_1, undefined8 param_2, undefined8 param_3)
 14016f120	setfield_0x1020SideEffects?	undefined __fastcall setfield_0x1020SideEffects?(void * param_1, float param_2)
-1401b1fb0	PlayRadioSound?	void * __fastcall PlayRadioSound?(char * soundName, ulonglong min, int max, longlong stringLength)
+1401b1fb0	String_BuildIndexedName	char * __fastcall String_BuildIndexedName(char * base, int low, int high, char * infix)
 1402024e0	DynNewSerializable	ISerializable * __fastcall DynNewSerializable(EObjectCode creatureDecider?)
 140216140	GetGameVersionString	void * __fastcall GetGameVersionString(void * outGameVersion)
 140228e60	handlePauseUnpause	undefined __fastcall handlePauseUnpause(undefined8 param_1, int param_2)

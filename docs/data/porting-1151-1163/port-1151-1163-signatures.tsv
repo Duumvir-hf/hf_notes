@@ -86,7 +86,7 @@ func163	func151	name163	cc	ret	intended_ret	params(name|type|intended_type|stora
 140196660	1401889a0	AddPlane	__fastcall	undefined	undefined	param_1|void *|TLLContainer *|RCX:8 (ptr);param_2|void *|TLL *|RDX:8;plane_string|void *|ItemMunition *|R8:8	0
 140197e50	140189e70	loadItemIntoLoadout	__fastcall	void *	EscadraName *	param_1|void *|ItemMunition *|RCX:8;offset|longlong|longlong|RDX:8;itemMunition|void *|ItemMunition *|R8:8	0
 1401a3940	140195000	CreateWeirdLoadout	__fastcall	undefined	undefined	param_1|void *|WeirdLoadout *|RCX:8;param_2|char * *|char * *|RDX:8;param_3|void *|Loadout *|R8:8	0
-1401b1fb0	1401a2080	String_BuildIndexedName	__fastcall	void *	void *	soundName|char *|char *|RCX:8;min|ulonglong|ulonglong|RDX:8;max|int|int|R8D:4;stringLength|longlong|longlong|R9:8	0
+1401b1fb0	1401a2080	String_BuildIndexedName	__fastcall	char *	char *	base|char *|char *|RCX:8;low|int|int|RDX:4;high|int|int|R8D:4;infix|char *|char *|R9:8	0
 1401bfd00	1401af8c0	CopyObject	__fastcall	void *	void *	param_1|void *|Body *|RCX:8	0
 1401ff5a0	1401e5100	renderDocksProcedurally?	__fastcall	undefined	undefined	param_1|void *|Location *|RCX:8	1
 14020c650	1401f12e0	displayTraitsByLevel?	__fastcall	undefined	undefined	param_1|undefined8|undefined8|RCX:8;dispChooser|int|int|EDX:4;param_3|undefined4|undefined4|R8D:4;param_4|undefined4|undefined4|R9D:4	0
