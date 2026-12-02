@@ -38,6 +38,7 @@ builds on the `Mark` constructor). The same factory gives the same sizes for the
 | +0x190 / +0x1a0 / +0x1a8 | `m_oid` std::string: data or SSO, length, capacity [game] |
 | +0x1b0 `m_b2bstate` [code], +0x1d0 `m_density`, +0x1f0 `m_layer`, +0x2c8/+0x2cc `m_health`/max [code] |
 | +0x350 / +0x358 | slot vector begin / end [game] |
+| +0x370 / +0x378 | `m_spasmcode`: int vector of command codes this part accepts, walked by `Part_HandleCommand` 0x1400533f0 (100/101 servo, 102/103 thrust, 200/210 gun, 400 joints, 410 gear); also decides the engine bank. Not padding, see [part-command-codes.md](findings/ships/part-command-codes.md) [code] |
 | +0x3c0 / +0x3c8 | launch timer / `m_logic_active` (set by the launch) [game] |
 | +0x3d0.. / +0x3e4.. | `m_logic_f1..f4` / `m_logic_i1..i4`. `i4` (+0x3f0) held the first prototype's charge count; `i1` is used heavily by `FUN_140033b90` [game] |
 | +0x490 / +0x4a8 | target ref / owner ref written by the launch [code] |

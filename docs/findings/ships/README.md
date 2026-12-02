@@ -5,6 +5,7 @@
 - [Ship profiles: mass, TWR and reach](ship-profiles.md)
 - [Sensors and crew](sensors-and-crew.md)
 - [Ship serializer](ship-serializer.md)
+- [A part's command list (`m_spasmcode`)](part-command-codes.md)
 - [Battle allies](battle-ally.md)
 - [Ship removal and battle results](ship-removal-and-battle-result.md)
 
