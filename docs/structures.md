@@ -117,6 +117,16 @@ The full 16-table slot map (+0x100…+0x250) is in
 §1. Batch 9's slot agent is the one that may close slot 72; both agent notes are
 the authority over this one-line summary.
 
+## GUI widget (0x4000f), vtable `0x140360ed8`
+
+`Body` prefix `0xA40`, own members `0xA40..0xE70`, 107 vtable slots. Full table,
+registry walk and the click/input path: [findings/gui-render/gui-layout.md](findings/gui-render/gui-layout.md).
+Key offsets: identifier `+0xA40`, `value_str` `+0xA60`, `value` `+0xA80`,
+`text` `+0xCA8`, `clickable` `+0xCA0`, `bIsChecked` `+0xC7D`, screen position
+`Body+0x95C`, computed opacity `Body+0x98C`. Click entry is vtable `+0x108`
+(`GUI_HandleClick 0x14012d050`), argument `(element, button, playerInputRecord)`.
+Datatype: [ref/ghidra_export/2026-12-11/gui_Highfleet.exe.unpacked.exe.h](../ref/ghidra_export/2026-12-11/gui_Highfleet.exe.unpacked.exe.h).
+
 ## Stats record (`GetStats(index)` `FUN_140281e00`; id -> index `FUN_140281cc0`) [code]
 +0x88 price (probe v1.3, 2026-10-14 [game]: `MDL_ARMOR2X1_01` 400, `MDL_LEG_01/02/03` 50 / 100 / 200, `MDL_FERMA2X2_01` 20, `MDL_AMMO_02` 1000; `+0xb0` category read as 8192 legs, 128 ferma, 16 ammo rack, 2 armor), +0x8c important, +0x90 timecost, +0x94 repair_cost, +0xb0 **category**, +0xb4 sort_index, +0xc4 armor, +0xd0 fuel_need, +0xc8 fuel capacity (double), +0xd4 crew capacity (int) [code, indirect: the 1.151 names plus the ship stats sum; `findings/sensors-and-crew.md`], +0xd8 crew_need,
 +0xdc **power** (`ED_PROP_POWER`, the power a part *generates*; its +0xe0 neighbour is `power_need`), +0xe0 power_need, +0xe4 power_priority, +0xe8 **ammobox** (`m_mdl_ammobox`, `ED_PROP_AMMOBOX`), +0xf0 **ammobox priority** (`ED_PROP_AMMOBOX_PRI`), +0xf8 thrust, +0xfc thrust_map, +0x108 **rotation** (`ED_PROP_ROTATION`), +0x10c radar, +0x110 tracking, +0x114 guiding, +0x118 elint, +0x11c irst, +0x120 jammer, +0x128 sectors_type

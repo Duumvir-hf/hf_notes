@@ -24,6 +24,7 @@ is the parent reconciliation** and resolves the one place they disagreed.
 | [element-pass-dispatch.md](element-pass-dispatch.md) | dispatch/control-flow evidence: compares, bodies, exits, artifacts |
 | [element-pass-semantics-a.md](element-pass-semantics-a.md) | rows 1–15 evidence, helper/ABI census, field offsets |
 | [element-pass-semantics-b.md](element-pass-semantics-b.md) | rows 16–30, globals/statics, `END_BRIEFING_TRAJ` evidence |
+| [gui-layout.md](gui-layout.md) | **automation view**: GUI object fields, registry walk, click chain (`vtable+0x108`), `Input_PushEvent` and the input pump, scene gates |
 
 ## The short answer
 
