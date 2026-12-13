@@ -97,6 +97,8 @@ The save file `Saves/Profile_N/profile.seria` serialises the `Profile` object (1
 | `trigger` `0x398`, `unlocks` `0x3d8`, `strigger` `0x418`, `events` `0x458`, `arguments` `0x498`, `demoState` `0x4b0`, `demoLoot` `0x4b8`, `inventory???` `0x4d8` | the string/number trigger tables (`CreateTriggerVal` reads these; `TUTORIAL_*`, `ESCALTION_WARNING` live here), unlocks, events |
 | `mapSkyOffsetX/Y` `0x520/0x524`, `mapSkySteps`, `mapSkySeed`, `gameVersion` `0x548` | map sky, game version (written into the save) |
 
+* The `m_char_*` int/float pair is not two copies of the same number: the int is the level, the float is an accumulator in level units. Event/`LEVEL_*`/`CHECK_*` handling, NPC weighting and save-editing rules are in
+  [findings/strategy/worldview-traits.md](findings/strategy/worldview-traits.md).
 * **`Profile.gameVersion` (float at `0x548` in 1.151)** is what the version check `CORE_LAST_LOADED_VERSION` in `Config.ini` interacts with; the game version is also reachable through `GetGameVersionString` (`0x1401fa190`).
 * The trigger tables are keyed by name: `CreateTriggerVal(&Profile+0x3f0, ...)` returns a reference to a named value (as seen in the tutorial code and in `ESCALTION_WARNING`). For save editing, these named
   values are the "flags" (tutorial progress, warnings) that a save editor may want to reset.
