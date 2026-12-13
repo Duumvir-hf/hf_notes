@@ -46,7 +46,7 @@ State (`+0x3cc`) is **not** one of these slots; see the correction at the end.
 |---|---|---|
 | **130** rocket | `0x1400349ae` | state 2, after the `+0x3d0` burn timer expires: `CMP i1,2 / JNZ exit`. Only `i1 == 2` runs the proximity scan over creatures and calls `Cluster_SpawnRocketBomblets` `0x14001c890` (airburst / cluster variant flag) |
 | **132** 300 mm rocket | `0x140034e55` | identical `i1 == 2` test before a 10-argument cluster call (`R13D = 0xa`) |
-| **500** plane part | `0x140039128` read, `0x14003939a` write | state 2 proceeds only if `i1 != 0`; `i2 == 0` is the second half of the gate, and a `HGE.Random_Float(0,1)` roll against `0x140354738` then sets `i2 = 1` (one-shot latch). The launch state writes `i1 = (int)scalar` from the BSS global `0x147fc735c` (`CVTTSS2SI` `0x140039392`), a level/scene value written by the level loader (`SomethingWithLevelSerias`, `Level_ResetGlobalState`) |
+| **500** plane part | `0x140039128` read, `0x14003939a` write | state 2 proceeds only if `i1 != 0`; `i2 == 0` is the second half of the gate, and a `HGE.Random_Float(0,1)` roll against `0x140354738` then sets `i2 = 1` (one-shot latch). The launch state writes `i1 = (int)scalar` from the BSS global `0x147fc735c` (`CVTTSS2SI` `0x140039392`), a level/scene value written by the level loader (`Screen_UpdateLevelSeria`, formerly `SomethingWithLevelSerias`; `Level_ResetGlobalState`) |
 | **800** self-firing gun | `0x14003aea5`, `0x14003aeb2` | this is the block with the previously unidentified `FireGun` call (`0x14003ae82`, target `0x140032e60`). When `+0x3d0` hits 0 it sets `+0x860 = 1.0` and fires, then `CMP i1,6 / JL exit`: at `i1 >= 6` it does `i1 := 0` and **`m_logic_active := 0`** (the part switches itself off). i1 is a shot budget |
 | **3000** | `0x14003b87c` | state 0 only: when the `+0x3d0` timer goes negative, `Body.layer (+0x1f0) := i1` and `m_logic := 0` (delayed layer assignment) |
 | **3400-3700, >3700, 4300/5100/10110 chains** | `0x14003e838`, `0x1400405e6`, `0x140041247`, `0x14004131f/327`, `0x140041439`, `0x140042f85`, `0x140043059/0d2`, `0x14004351b`, `0x140043713/719`, `0x1400437b9`, `0x140043806/80c`, `0x140043986`, `0x140043a52/ac2`, `0x140044880`, `0x140044acf` (`DEC`), `0x140044bbf` | counters and state, including a comparison of two bodies' i1 (`0x140043713`) and a decrement (`0x140044acf`) |
@@ -61,7 +61,7 @@ So the `i1 == 2` cluster arms of 130/132 are **data-gated** and never run with v
 
 ## The other slots
 
-* `m_logic_i2` (`+0x3e8`): two references only — the plane latch (`0x140039135`) and a state-3 test at `0x14004309e`.
+* `m_logic_i2` (`+0x3e8`): six references — four in the 500 plane block (compares at `0x140038fa2`, `0x140038fec`, `0x140039135` and the `i2 = 1` latch write at `0x14003915d`), a compare at `0x14003bba4` in a state handler reached from the 3300 dispatch table (`0x14003b894`), and a state-3 test at `0x14004309e`.
 * `m_logic_i3` (`+0x3ec`): one reference, `0x14003ecfd` (`CMP i3,0` then `CMOVNZ` picks `GlobalNode_` as a parent).
 * `m_logic_i4` (`+0x3f0`): **no gameplay reference in 1.163**. The `0x3f0` "hit" at `0x14004434e` is the immediate `0x3f000000`, a substring artefact of the operand search.
 * `f1..f4` are the slots the game really uses: `+0x3d0` is the countdown/timer in almost every case (88 references), `+0x3d4` the rocket burn timer and the logic-120 drag (this is the field `hf_tuning` patches), `+0x3d8` arming power (logic 120) and a plane angle copy (500), `+0x3dc` the missile terminal-phase turn-rate scale (`0.2` at `0x1400370d4`).
@@ -71,7 +71,9 @@ So the `i1 == 2` cluster arms of 130/132 are **data-gated** and never run with v
 Verified while tracing the readers; complements [creature-logic-id-map.md](creature-logic-id-map.md), whose "all other ids -> nothing" row is incomplete.
 
 * `id > 400` -> `0x140038d27`: `4100` -> `0x14003ee66`; `>4100` -> `0x14003f093` (chain: `10110` `0x1400422de`, `5100` `0x140040a2a`, `4300` `0x14003fb11`, `4110` `0x14003f75c`, `4120` `0x14003f522`, `4170` `0x14003f32a`, `4180` inline at `0x14003f0e7`, whose state is a 7-entry table at `0x1400455a0`); `3300` -> `0x14003b894`; `>3300` -> `0x14003bab7` (`3700` -> `0x14003e7e7`, `3400..3600` byte table `0x1400453a0` + dword table `0x140045364`, `>3700` -> `0x14003e8c1`); `702` -> `0x14003ac1d`; `>702` -> `0x14003acc4` (`750` -> `0x14003aec5`, `800` -> `0x14003ae2b`, `820` inline, `1000` -> `0x14003b373`, `>1000` -> `0x14003b4e3` with `3000` -> `0x14003b84e`, `3100` -> `0x14003b79c`, `3200` inline).
-* `500..701` uses byte table `0x140045264` (index `id-500`) into dword table `0x140045244`. Only `500` -> `0x140038ea4` (plane) and `550` -> `0x140038d8d` (debris) are non-default; every other id in the interval goes to the empty tail `0x14004501f`.
+* `500..701` uses byte table `0x140045264` (index `id-500`) into dword table `0x140045244`. Non-default entries: `500` -> `0x140038ea4` (plane), `550` -> `0x140038d8d` (debris), `600` -> `0x140039ffc`, `610` -> `0x14003a92f`, `620` -> `0x14003aa4b`, `700` -> `0x14003aaae`, `701` -> `0x14003ab6f`; every other id in the interval goes to the empty tail `0x14004501f`.
+  `700` is reachable and important: all 11 vanilla sensor parts (`MDL_LRRADIO_01`, `MDL_RADAR_01/02`, `MDL_FCR_01/02/03`, `MDL_IRST_01`, `MDL_SPO_01/02`, `TEST_RADAR_02/04`) carry `m_logic=700`, and the block gates on `+0x818` (power) and `+0x80c` (enabled) before walking the `+0x8c0` vector. `600`, `610`, `620` and `701` are not set by any vanilla part and their blocks were not read.
+  *(Corrected 2026-12-13: an earlier revision listed only 500/550 as non-default and missed the sensor block. The byte/dword table was re-read directly.)*
 
 ## Corrections to earlier notes
 

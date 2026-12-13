@@ -23,6 +23,8 @@ Tag **[V]** (jump and byte tables read from the image). `creatureLogic` is vtabl
 | 400 | `0x140038767` | **Landing legs** (`MDL_LEG_01`–`04`). Direct branch at `0x140033c28`; the motor block is gated by the landing/arcade flags. |
 | 500 | `0x140038ea4` (via the `500..701` table) | **plane part** (hangar aircraft); its launch state writes `m_logic_i1` |
 | 550 | `0x140038d8d` (via the `500..701` table) | **debris fragment** from `Body_DieExplode`; weapons-index.md s5.7 |
+| 600 / 610 / 620 / 701 | `0x140039ffc` / `0x14003a92f` / `0x14003aa4b` / `0x14003ab6f` | blocks exist in the `500..701` table dispatch, but no vanilla part carries these ids; not read |
+| 700 | `0x14003aaae` (via the `500..701` table) | **sensor part logic**: all 11 vanilla radar/FCR/IRST/SPO/LRRADIO parts use it; gates on `+0x818` (power) and `+0x80c` (enabled), then walks the `+0x8c0` vector |
 | 800 | `0x14003ae2b` | self-firing gun: calls `FireGun` `0x140032e60` at `0x14003ae82`, `m_logic_i1` is a six-shot budget |
 | all other ids | `0x14004501f` | nothing; ids above 400 have their own chains (702, 750/800/820/1000, 3000/3100/3200, 3300, 3400-3700, >3700, 4100, 4300/5100/10110), mapped in [body-logic-slots.md](body-logic-slots.md) |
 

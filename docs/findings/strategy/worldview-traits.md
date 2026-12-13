@@ -128,8 +128,7 @@ So it changes the level directly and **discards fractional progress**. `LEVEL_KI
 The parser knows more names than the eight stored traits:
 
 - `LIKE` is accumulated as index 8 and passed to `Dialog_ChangeCharacterTraits(8, ...)`, but the switch has no case 8, so it has no persistent field.
-- Bare `WISDOM` is accumulated into a local and never applied.
-- `ACT_WISDOM` is mapped to trait index 6, i.e. **WEALTH** (likely a rename leftover; no stock localization uses `ACT_*`).
+- `ACT_WISDOM` is mapped to trait index 6, i.e. **WEALTH** (likely a rename leftover; no stock localization uses `ACT_*`). The only `WISDOM` string in the image is `ACT_WISDOM` itself; a bare `WISDOM` token has nothing to match and is not applied.
 - `RESPECT` is added to the `GERAT` delta for nation 1 or the `ROMANI` delta for nation 2.
 - `GOAL` is parsed but never applied.
 - `HUSH=1` in the GHASH event is an event-local flag, not a trait. I found no `HASH` token in the decoded 1.163 English or Russian packs.
@@ -151,7 +150,7 @@ m_world=...
 m_world_trade=...
 ```
 
-There is no expression language and no `KINDNESS` / `CHECK_*` handling in a level file. `SomethingWithLevelSerias` (`0x1402AC970`) only dispatches `LVL_SCRIPT` to the `SCR_*` C++ flow. It contains no reference to the trait fields.
+There is no expression language and no `KINDNESS` / `CHECK_*` handling in a level file. `Screen_UpdateLevelSeria` (formerly `SomethingWithLevelSerias`, `0x1402AC970`) only dispatches `LVL_SCRIPT` to the `SCR_*` C++ flow. It contains no reference to the trait fields.
 
 The traits belong to the global campaign `Profile`, which is not rebuilt when a level loads. Therefore:
 

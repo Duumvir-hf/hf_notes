@@ -31,7 +31,7 @@ Callers of `ShipLink_SnapAllBodies` and their `call+5` return addresses:
 | `Reserve_SpawnShipsOnGround` | `0x1402d305c` | landing/ground scene (`SCR_BOMBERS`) |
 | `deployFromReserve` | `0x1402d6fc8` | a ship joining an ongoing battle |
 | `Battle_SpawnQueuedShipForSlot` | `0x1402d725e` | queued slot |
-| `SomethingWithLevelSerias` | `0x1402b3e8d`, `0x1402be185`, `0x1402c0757`, `0x1402c23e7` | **not a battle**: level/ship set-up, leave alone |
+| `Screen_UpdateLevelSeria` (formerly `SomethingWithLevelSerias`) | `0x1402b3e8d`, `0x1402be185`, `0x1402c0757`, `0x1402c23e7` | **not a battle**: level/ship set-up, leave alone |
 
 `BattleSpawner_SpawnShips`' normal path does not fold at all: it picks a surface with
 `Landscape_MinSurfaceHeightInRange` + `Bodies_FindFirstHitOnSegment`, spawns at `surface - 1.5 r`, and
