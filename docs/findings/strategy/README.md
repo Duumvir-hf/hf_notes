@@ -16,6 +16,10 @@
 - [End game](end-game.md)
 - [Cut "ill-conditioned bombs" event](ill-conditioned-bombs.md)
 
+## Fleet presentation and sound
+
+- [Fleet pump sounds: `pump_on` / `pump_off` became unstopped loops in 1.163](fleet-pump-sounds.md)
+
 ## Battle terrain
 
 - [Battle terrain generation and queries](battle-terrain.md)
