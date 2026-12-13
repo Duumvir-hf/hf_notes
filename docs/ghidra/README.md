@@ -8,6 +8,9 @@ Raw TSV/JSON datasets are preserved byte-for-byte. Paths quoted inside historica
 
 | Date | Entry point | Supporting evidence |
 |---|---|---|
+| 2026-12-13 | [Change log](2026-12-13/ghidra-changes-2026-12-13.md) | Read-only pass, nothing written to the program: current strategic-map GUI names (`GUI_HandleWheel`, `GUI_WheelFunc`, `GUI_initializeFleetMapGui`, `Map_RenderSky`, `Screen_UpdateLevelSeria`, ...), the force-decompiled wheel dispatcher, and three stale plates left to fix. [Seria decompile](2026-12-13/seria/README.md) |
+| 2026-12-07 | [Change log](2026-12-07/ghidra-changes-2026-12-07.md) | Read-only pass, nothing written to the program: strategic-map panel shake (`Gui_ApplyMapModePanelShake`), the `radio_switch_01_sh` + `radio_switch_01` stack, and the `Mapmode2` lightness question |
+| 2026-12-03 | [Change log](2026-12-03/ghidra-changes-2026-12-03.md) | Supplies-room depth: `Sprite_InitDefaultFields` and `Gui_BuildAmmoPurchasePanel` renames, depth plates and pick/sprite comments |
 | 2026-11-27 | [Change log](2026-11-27/ghidra-changes-2026-11-27.md) | Full unnamed-function sweep (10 agents, 2 text waves) + 197 vtables from RTTI + 139 `.data` globals + 504 plates; 4,671 → 5,412 named, `FUN_*` 55 → 10, `rep_*` 706 → 10 |
 | 2026-11-05 | [Change log](2026-11-05/ghidra-changes-2026-11-05.md) | Friendly-fire phasing: `Node_UpdateDesowning` rename, collision/blast/KAZ/side-test comments |
 | 2026-10-30 | [Change log](2026-10-30/ghidra-changes-2026-10-30.md) | [Classification report](2026-10-30/unnamed-classification-2026-10-30.md), [table](2026-10-30/unnamed-classification-2026-10-30.tsv), [sweep reports](2026-10-30/README.md) |

@@ -76,6 +76,10 @@ parsed like vanilla art, **without editing any game file**. That is the cleanest
 `Texture Midground6 { filename = Media/Tex/Midground6.png }` + `Animation <name> { texture = Midground6 ... }`.
 Point `filename` at any path - the file only has to exist where the HGE file loader can read it.
 
+## Custom icons: prefer `Media/Tex_Extra` over the 4096 atlas [game, 2026-12-02]
+
+`Midground6` can be claimed by another mod, and the next free `Media/Tex` include, **`Media/Tex/Midground7.res`**, was tried for the HGBB icon with a 4096 x 4096 atlas. That route produced a **black square**. The same art in **`Media/Tex_Extra`** as a plain 64 x 64 PNG (`Texture HGBB_TEX` + `Animation HGBB_ICON`, `rect = 1,1,53,54`, `hotspot = 26,27`) rendered correctly; `Extra.res` is already included from `media.res` line 1. The 64 x 64 animation draws at texture size, so scale it by `53 / 64` for a native 53 px icon, multiplied by the icon's depth so it keeps that size (1.8 for the supplies-room crate, in game at CCU v0.2.67; see [Depth fields](#depth-fields-bodyz-and-sprite-0x64)). See the [supplies-room hover/tooltip note](../docs/findings/engine/supplies-room-hover-tooltip.md#custom-icon-texture) for the resource block and why a black custom animation is a texture/resource failure, not a transform failure.
+
 ## `hotspot = 0,0` is replaced by the rect centre [game, 2026-11-29]
 
 The 2026-11-29 scan found no `0,0` among 2254 `hotspot` entries in `Media/Tex/*.res`. In the play test,
@@ -86,7 +90,7 @@ only the effect. Declare a real hotspot (the centre is the vanilla convention) a
 (`0x140172aa0`) places the **hotspot**, not the top-left corner.
 
 ## Resource getters [code]
-Looked up by resource type through `CopyNameIntoMedia_` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
+Looked up by resource type through `CopyNameIntoMedia?` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
 
 | Address | Type | Role |
 |---|---|---|
@@ -111,6 +115,28 @@ Drawing:
 * `Render(sprite, x, y)` is `0x1401725c0`: fills the four vertices from hotspot and size, then calls HGE vtable `+0x2e0` (`Gfx_RenderQuad`) on `newValidHGE` `0x1439e8670`.
 * `RenderEx(sprite, x, y, rot, hscale, vscale)` is `0x140172aa0`: a sinf/cosf helper, then the same `+0x2e0` call. The decompiler lost its parameters; they are as in the stock helper [guess].
 * Animations are shared objects: save and restore the vertex colour if you tint.
+
+## Depth fields: `Body.z` and sprite `+0x64` [code+game, 2026-12-03]
+
+The engine's `Sprite` node (the `Sprite` class, 0x1a8 bytes, that `Body_AddSprite` appends to a body's sprite vector) carries three floats that the quad layout above does not show: position `+0x58` / `+0x5c`, an offset divisor at `+0x64`, and scale `+0x68` / `+0x6c`. `Sprite_InitDefaultFields` `0x1402dfc60` (formerly `createSprite?`) initialises them, writing `1.0` to `+0x64` at `0x1402dfca3` and to `+0x68` / `+0x6c`. These are fields of the `Sprite` node, not of the HGE sprite in the table above: a quad at the start of the node would overlap the node's name at `+0x90`.
+
+`+0x64` has one reader in defined code, `Sprite_PrepareRenderQuad` `0x1402e02c0`. It divides the sprite's base offset by `+0x64` around the pivot `0x14801fd10` / `0x14801fd14` (`0x1402e04b8` to `0x1402e0511`) and skips the division when the value is `1.0`. That moves this one sprite quad and nothing else. The body's render position, pick box, mesh, text and children ignore it.
+
+That is enough for painted scenery, and the supplies room's art layers keep their depth in `+0x64`:
+
+| Sprite | `+0x64` | Sprite position |
+|---|---|---|
+| `supplies_back2` | 2.6 | `(-1000, 0)` |
+| `supplies_back2` | 2.2 | `(-100, 0)` |
+| `supplies_back` | 1.8 | `(-50, -50)` |
+| `supplies_mid` | 1.4 | `(600, 0)` |
+| `supplies_front` | 1.0 | `(0, 0)` |
+
+An **interactive** element must not use `+0x64`. It puts the layer value in `Body.z` (`+0x90c`), which the room transform and the pick both read, and compensates twice. The sprite scale is multiplied by the layer value, because the draw divides the body scale by the depth. The pick rect becomes `pixels / (7 * z)` when `scalable = 0`. With `+0x64` the picture moved but the hit box did not (CCU v0.2.63, in game). With `Body.z = 1.8` and both compensations, the HGBB crate icon sits on the 1.8 layer and stays there while the room pans (CCU v0.2.67, in game).
+
+The native ammo panels do the same. `Gui_BuildBuyAmmoPanel` `0x1401cc2a0` writes the sprite scale and `Body.z` together (`0x1401cc3cf` / `0x1401cc3d4` and `0x1401cc47c`) and never touches `+0x64`. A mod log that prints "native parallax = 1.0" has read the untouched `+0x64` default.
+
+Formulas, addresses and the readings that are still unverified are in [Depth and the room's art layers](../docs/findings/engine/supplies-room-hover-tooltip.md#depth-and-the-rooms-art-layers).
 
 ## Sprite drawing confirmed [game, 2026-10-14]
 The probe's sprite test **draws**: `GetAnimation("shpwrk_slide")` (`0x140170230`) returned a non-null object and `RenderEx` (`0x140172aa0`) with scale 0.3 and a centre hotspot, called from the editor label-pass hook `0x140303fb4`, put it on screen. The user confirmed it from screenshot `20261014133349_1.jpg`: at frame `(1300,980)` it is **hidden behind the editor's palette buttons** (bottom bar, frame y about 990-1100), with fragments of the sprite and of its label text visible in the gaps between the buttons. Draw order: the **label pass is drawn under the palette buttons**, which are drawn afterwards. Probe v1.2 moves the test to `(1500,700)` for a clean look.

@@ -116,7 +116,7 @@ The precise uses in this group are not traced.
 | `0x1400c753f`, `0x1400cc684`, `0x1400cdd14`, `0x1400ce1ce`, `0x1400cee04` | `somethingShipworks?` | MOVSS | shipworks editor view/panel math |
 | `0x1400d95d2` | `displayinShipworks?` | MULSS | editor zoom/scale |
 | `0x140108b32` | `displayAircraftStrategicMap` | MOVSS | map marker scale |
-| `0x140138af5` | `!ClickFunc` | MOVSS | main click handler, layout constant |
+| `0x140138af5` | `GUI_ClickFunc` | MOVSS | main click handler, layout constant |
 | `0x140146b73` | `setupPropsSecondaryMapModes` | DIVSS | map-mode divisor |
 | `0x1401a8b36` | `!FrameFunc` | MOVSS | per-frame layout |
 | `0x1401c4915` | `Gui_BuildBayonetsPanel` | MOVSS | panel layout |
@@ -134,7 +134,7 @@ The precise uses in this group are not traced.
 | `0x140287006` | `SomethingPreTask` | MOVSS | per-frame layout |
 | `0x1402a0980` | `handleLandingGUI?` | MOVSS | landing HUD layout |
 | `0x1402b5f66`, `0x1402ba377`, `0x1402be726`, `0x1402c066b`, `0x1402c0c44` | *(no function defined — undefined code inside the scene functions)* | MOVSS | scene/GUI code, not read |
-| `0x1402c6d07` | `SomethingWithLevelSerias` | MOVSS | level-seria loading layout |
+| `0x1402c6d07` | `Screen_UpdateLevelSeria` | MOVSS | level-seria loading layout |
 | `0x140303d97` | `VideoTask_RenderEditorScene` | DIVSS | editor render divisor |
 | `0x140315c47` | `ShipCard_DrawBearingTrail` | MOVSS | ship-card trail length |
 
@@ -168,7 +168,7 @@ allocation still fits in the free region.
   per-engine threshold when its operand uses the configured global value. If the scalar patch
   fails and `COMISS` still reads 500, the hook still runs but compares against the wrong baseline.
 * **rocket acceleration per ammo `item_name`** — the rocket body carries **no** ammo identity:
-  `FireShell`'s rocket cases build it inline (`New(0xa40)` + `Body_Constructor` + `CreateShell_`),
+  `FireShell`'s rocket cases build it inline (`New(0xa40)` + `Body_Constructor` + `CreateShell`),
   never call `Body_InitializeCannonShell`, set no `+0x490` gun link and no `m_oid`; all they copy is
   `explosivePower`, `logic` (from `ammo->caliber`) and `ttl`, and NAR122 / 220 mm / NAR340 all share
   logic 130. The Ammo record is live at the four `body->logic = ammo->caliber` stores —

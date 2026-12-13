@@ -20,6 +20,11 @@ preferred executable base `0x140000000`. No portability to 1.151 is implied.
    what still needs RE, and why a static crate alone cannot solve DLL hook conflicts.
 6. [Validation checklist](validation.md): visual/lifecycle/compatibility checks.
 
+For strategic-map work, also read [strategic-map-gui.md](strategic-map-gui.md): the
+map-mode panel shake (`Gui_ApplyMapModePanelShake`), the `radio_switch_01` +
+`radio_switch_01_sh` stack, and the finding that nothing changes the lightness of
+`Mapmode2` art.
+
 ## Consolidated reference notes
 
 The 13 original `docs/rendering/` notes now live here. Old paths contain only
@@ -32,12 +37,14 @@ existing data directory, linked below rather than duplicated.
 |---|---|
 | Frame and scene layers | [Overview](frame-overview.md), [pipeline](render-pipeline.md), [editor frame](editor-frame.md) |
 | Fonts and text | [Font inventory, metrics and samples](fonts.md) |
-| Images and resources | [Sprites, resource getters, and `Media/Tex` texture bindings](images-and-sprites.md), [sprite blend flags and HUD opacity](sprite-blend-byte.md) |
-| Native controls | [Early construction evidence](gui-elements.md), [pre-combat screen](precombat-screen.md) |
-| Click routing | [ClickFunc](click-func.md), [archived analysis/corrections](click-func-analysis.md) |
+| Images and resources | [Sprites, resource getters, `Media/Tex` texture bindings and the depth fields `Body.z` / sprite `+0x64`](images-and-sprites.md), [sprite blend flags and HUD opacity](sprite-blend-byte.md) |
+| Native controls | [Early construction evidence](gui-elements.md), [pre-combat screen](precombat-screen.md), [button states: normal, focus, clicked, checked](gui-button-states.md), [GUI shell initializer frame and HGBB shop](../docs/findings/engine/gui-shell-initializer-frame.md), [supplies-room hover, tooltips and depth](../docs/findings/engine/supplies-room-hover-tooltip.md) |
+| Custom GUI | [Implementation guide](custom-gui-implementation.md) (draw/click pipeline, struct offsets, bug causes), [reading `Gui_RenderElementPass`](render-element-pass-decompiler-notes.md), [automation view: fields, registry, click and input path](../docs/findings/gui-render/gui-layout.md) |
+| Strategic map | [Panel shake, the knob + shadow stack, sprite lightness and the cursor draw order](strategic-map-gui.md) |
+| Click routing | [GUI_ClickFunc](click-func.md), [archived analysis/corrections](click-func-analysis.md) |
 | Combat HUD | [Callouts and colours](battle-hud-callouts.md), [ship panels](battle-ship-panels.md), [the panel's render pass: target clear, composites, sprite path](battle-panel-render-pass.md) |
 | Probe observations | [Seam tests](seam-test-run-1.md), [UI events and screens](ui-events-and-screens.md) |
-| Raw evidence | [GUI capture](../docs/data/rendering/gui-dump-precombat-ammo-2026-10-16.txt), [ClickFunc catalog](../docs/data/rendering/clickfunc-elements.tsv) |
+| Raw evidence | [GUI capture](../docs/data/rendering/gui-dump-precombat-ammo-2026-10-16.txt), [GUI_ClickFunc catalog](../docs/data/rendering/clickfunc-elements.tsv) |
 | Engine, shaders and assets | [HGE interface](../docs/engine-hge.md), [native structures](../docs/structures.md), [formats](../docs/formats.md), [content](../docs/content.md) |
 | General native hooking | [Hook rules](../docs/hooks.md), [hot-reload study](../docs/findings/engine/hot-reload-feasibility.md) |
 
@@ -54,7 +61,7 @@ in-game testing, code changes, deployment or library implementation**.
 - **Game-confirmed** is used only where an existing user/report recorded it.
 - **Proposal / unresolved** is not a supported API.
 - Read the current guides before copying historical snippets. In particular,
-  custom controls **can be freed**, `SetBackground_` **appends**, and B24 is
+  custom controls **can be freed**, `Body_AddSprite` **appends**, and B24 is
   **GLITCH-dependent**. Historical notes retain their original observations.
 - Add durable new graphics findings here, with game version, source revision,
   native address/caller, ownership/thread requirements and validation status.

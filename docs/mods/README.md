@@ -20,6 +20,7 @@ None of these is a QoL mod. `hf_voice` has a player package; the rest are debug-
 
 | Mod | What it is | Status | Page |
 |---|---|---|---|
+| `hf_agent` | external-agent bridge: JSON view of the native GUI plus click/key/mouse commands from a file mailbox | v0.1.1 installed, **not run in game** | [agent.md](agent.md) |
 | `hf_probe` | log-only probe: input and memory diffs, hooks on clicks, text, sounds, level loads, damage; the seam test | v3.5.1; the source of most `runs/` evidence | [probe.md](probe.md) |
 | `hf_voice` | plays loose `.wav` files on a key through the game's own sound call | local repo, player package v0.1.2; shares a hook with `hf_ally`, so they are not run together | [voice.md](voice.md) |
 | `hf_draw_test` | font sampler used to choose the elevation hint font | finished its job (2026-10-14), local repo | none; result in [../rendering/fonts.md](../rendering/fonts.md) |

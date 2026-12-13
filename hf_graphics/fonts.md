@@ -180,6 +180,39 @@ Use this to make mod text indistinguishable from the pre-combat ammo picker labe
 * **Where to draw**: the pre-combat render seam (see `precombat-screen.md`, B23 by default; B24 runs only in the glitch pass), after the game's own labels, and only while the screen is live (hide the text when the doors/covers are closed). Save and restore the font's scale, colour and blend (`+0x100c`, `+0x1020`, `+0x1028`) around the call, because fonts are shared.
 * **Working code**: `highfleet-allies/ally/src/lib.rs`, `draw_plane_labels` and `draw_marker_text` (constants `LABEL_FONT`, `LABEL_COLOR`, `MARKER_FONT`).
 
+## The strategic map's counter font [code]
+
+`changeMapStateOnClick?` creates the map-mode cargo counters and gives each one the font `radio_20`:
+
+| element | created at | font set at | initial text |
+|---|---|---|---|
+| `MAPMODE_CARGO_FUEL` | `0x140270498` | `0x1402704b5` | |
+| `MAPMODE_CARGO_GOLD` | `0x140270857` | `0x140270874` | `"     0"` (`0x14036d13c`, 6 bytes) |
+| `MAPMODE_RP` | `0x1402709a1` | `0x1402709be` | `"  0"` (`0x14036d144`, 3 bytes) |
+
+`radio_20` is the mechanical-counter font: 19x21 glyph cells, digits and space only, with the dark
+counter window baked into every cell (`Media/Tex/Fnt1.png` rect `3859,3,128,64`; glyph `0` at
+`1,1,19,21`). Its cells are 55.6% fully opaque with no fully transparent pixels, so the background is
+part of the art. The other digit font, `nixies_30` (`Fnt1` rect `783,3871,256,128`, 30x54 cells, 100%
+opaque), is what `DrawShopShipworksScreen?` gives `ED_SHPWRK_CASH` at `0x1400c3eae`.
+
+A mod that wants a counter on the strategic map should use `radio_20` and the game's own font path,
+because both style setters write the glyph sprites as well as the font's fields:
+
+* `LoadNameIntoMedia(manager, name)` `0x1401703e0` resolves the font; Ghidra types it `void`, but it
+  returns the object.
+* `Font_SetGlyphParam(font, blend)` `0x14016f0c0` writes `font+0x1028` **and** `+0x168` on all 256
+  glyph sprites.
+* `Font_SetColor(font, ARGB)` `0x14016f120` writes `font+0x1020` **and** re-colours all 256 glyph
+  sprites through `setSpriteFields` (`0x140172ae0`).
+* `Text_DrawRotatedLabel(font, x, y, alignment, text, outWidth, outHeight, shadow, angle)`
+  `0x14016eb40` draws the string and returns its width in pixels. `alignment` is masked with 3:
+  0 left, 1 right, 2 centre. `x` and `y` are the 1920x1080 frame, `y` is the top of the line.
+* `Font_SetupByName(name, &scale, blend, colour)` `0x1401a8710` does the resolve and both setters in
+  one call, but it overwrites the style before a caller can save it, so `hf-ccu` resolves first,
+  saves `+0x100c` / `+0x1028` / `+0x1020`, applies its own through the two setters, draws, and puts
+  the saved values back through the same setters.
+
 ## Unknowns
 * What draws the stats panel (Cyrillic) text, and with which font.
 * What `flash_large_shadow_special` is used for (undeclared in `fonts.res`).

@@ -1,0 +1,152 @@
+typedef unsigned char   undefined;
+
+typedef unsigned char    bool;
+typedef unsigned char    byte;
+typedef unsigned int    dword;
+typedef unsigned long long    GUID;
+typedef pointer32 ImageBaseOffset32;
+
+typedef long long    longlong;
+typedef unsigned long long    qword;
+typedef unsigned char    uchar;
+typedef unsigned int    uint;
+typedef unsigned long    ulong;
+typedef unsigned long long    ulonglong;
+typedef unsigned char    undefined1;
+typedef unsigned short    undefined2;
+typedef unsigned int    undefined3;
+typedef unsigned int    undefined4;
+typedef unsigned long long    undefined8;
+typedef unsigned short    ushort;
+typedef short    wchar_t;
+typedef unsigned short    word;
+typedef struct GUIVFTABLE GUIVFTABLE, *PGUIVFTABLE;
+
+typedef struct BodyVFTABLE BodyVFTABLE, *PBodyVFTABLE;
+
+typedef struct NodeVFTABLE NodeVFTABLE, *PNodeVFTABLE;
+
+typedef struct ISerializableVFTABLE ISerializableVFTABLE, *PISerializableVFTABLE;
+
+struct ISerializableVFTABLE { /* 14033c4c8 */
+    pointer destructor?;
+    pointer field1_0x8;
+    pointer Serialize;
+    pointer Desearialzie;
+    pointer SerializeHeader;
+    pointer Deserealize;
+    pointer AlwaysReturnOne;
+    pointer SomethingWithProperties;
+};
+
+struct NodeVFTABLE { /* 140345410 */
+    struct ISerializableVFTABLE iSerializableVfTable;
+    pointer field1_0x40;
+    pointer field2_0x48;
+    pointer add;
+    pointer field4_0x58;
+    pointer field5_0x60;
+    pointer field6_0x68;
+    pointer field7_0x70;
+    pointer field8_0x78;
+    pointer relink;
+    pointer Load?;
+    pointer field11_0x90;
+    pointer field12_0x98;
+    pointer field13_0xa0;
+    pointer field14_0xa8;
+    pointer field15_0xb0;
+    pointer field16_0xb8;
+    pointer field17_0xc0;
+    pointer RecursiveFindMoid;
+    pointer field19_0xd0;
+    pointer field20_0xd8;
+    pointer field21_0xe0;
+    pointer field22_0xe8;
+    pointer field23_0xf0;
+    pointer field24_0xf8;
+    pointer field25_0x100;
+    pointer field26_0x108;
+    pointer field27_0x110;
+    pointer field28_0x118;
+    pointer field29_0x120;
+    pointer field30_0x128;
+    pointer field31_0x130;
+    pointer field32_0x138;
+    pointer field33_0x140;
+    pointer field34_0x148;
+    pointer field35_0x150;
+    pointer field36_0x158;
+};
+
+struct BodyVFTABLE { /* Body's vtable: Node's 44 slots (0x000-0x15F) followed by Body's own 44 slots (0x160-0x2BF), 88 slots in all. The 88th slot was missing: 0x140352a30+0x2B8 holds the code pointer 0x14004EAA0 (Body_RestoreStage, the slot-87 function documented there) and only at +0x2C0 does the table end, where ASCII strings replace the code pointers. */
+    struct NodeVFTABLE nodeVfTable;
+    pointer field1_0x160;
+    pointer field2_0x168;
+    pointer field3_0x170;
+    pointer field4_0x178;
+    pointer field5_0x180;
+    pointer field6_0x188;
+    pointer field7_0x190;
+    pointer field8_0x198;
+    pointer field9_0x1a0;
+    pointer field10_0x1a8;
+    pointer field11_0x1b0;
+    pointer field12_0x1b8;
+    pointer field13_0x1c0;
+    pointer field14_0x1c8;
+    pointer field15_0x1d0;
+    pointer field16_0x1d8;
+    pointer field17_0x1e0;
+    pointer field18_0x1e8;
+    pointer field19_0x1f0;
+    pointer field20_0x1f8;
+    pointer field21_0x200;
+    pointer field22_0x208;
+    pointer field23_0x210;
+    pointer field24_0x218;
+    pointer field25_0x220;
+    pointer field26_0x228;
+    pointer field27_0x230;
+    pointer field28_0x238;
+    pointer field29_0x240;
+    pointer field30_0x248;
+    pointer field31_0x250;
+    pointer field32_0x258;
+    pointer field33_0x260;
+    pointer field34_0x268;
+    pointer field35_0x270;
+    pointer field36_0x278;
+    pointer field37_0x280;
+    pointer field38_0x288;
+    pointer field39_0x290;
+    pointer field40_0x298;
+    pointer field41_0x2a0;
+    pointer field42_0x2a8;
+    pointer field43_0x2b0;
+    pointer field44_0x2b8;
+};
+
+struct GUIVFTABLE { /* Gui's vtable: Body's 88 slots (0x000-0x2BF) followed by Gui's own 19 slots (0x2C0-0x357), 107 slots in all. The composite used to end at 0x350 because BodyVFTABLE was one slot short; the slot at 0x350 (0x14012E7E0) is a real code pointer and the table ends at +0x358, where a RTTI locator pointer follows. */
+    struct BodyVFTABLE bodyVfTable;
+    pointer field1_0x2c0;
+    pointer field2_0x2c8;
+    pointer field3_0x2d0;
+    pointer field4_0x2d8;
+    pointer field5_0x2e0;
+    pointer field6_0x2e8;
+    pointer returnFuel?;
+    pointer field8_0x2f8;
+    pointer field9_0x300;
+    pointer field10_0x308;
+    pointer field11_0x310;
+    pointer field12_0x318;
+    pointer field13_0x320;
+    pointer field14_0x328;
+    pointer field15_0x330;
+    pointer field16_0x338;
+    pointer field17_0x340;
+    pointer field18_0x348;
+    pointer field19_0x350;
+};
+

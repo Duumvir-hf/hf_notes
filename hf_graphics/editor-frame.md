@@ -18,7 +18,7 @@ What the editor's per-frame code looks like and which calls draw its labels. Thi
 
 ## Editor UI [code]
 * `FUN_1400beea0(bool inMenu, char, bool constructor)` is the enter-editor routine: sets `IN_MENU_` and `LOAD_CONSTRUCTOR_OR_EDITOR`, calls `DefineEditorParts`, calls `FUN_1400c7400` in the menu case, ends with `IsInEditor = 1`, and shows the `EDITORMODE` group via `0x1402326b0` (labelled `displayTextOnCreature?`; **the name is a guess**).
-* `FUN_1400c7400` (`0x1400c7400`-`0x1400d0990`, about 38 KB) builds the editor GUI tree with `GUI_2` constructors (`0x14012a910`, object size `0xe70`). It references `HLP_EDITOR_01` (`0x14035be60`), `EDITOR_TOTAL_REPAIR_TIME` / `_COST` (`0x14035be20` / `0x14035be40`) and the `EDITOR_LIBRARY_*` names.
+* `FUN_1400c7400` (`0x1400c7400`-`0x1400d0990`, about 38 KB) builds the editor GUI tree with `GUI_DefaultConstructor` constructors (`0x14012a910`, object size `0xe70`). It references `HLP_EDITOR_01` (`0x14035be60`), `EDITOR_TOTAL_REPAIR_TIME` / `_COST` (`0x14035be20` / `0x14035be40`) and the `EDITOR_LIBRARY_*` names.
 * The game has native help strings `HLP_EDITOR_01` / `_02` and a `_HINT` suffix string (`0x14036e1c8`, used in `setPlayerControls` and `FUN_1401dac00`) [guess: a hover-hint naming convention].
 
 ## Input [guess until checked]
@@ -40,7 +40,7 @@ The string `EDITOR_TOTAL_REPAIR_TIME` (`0x14035be20`, used at `0x1400d4c86`) is 
 
 Callers of `0x14016f290` include the editor (`0x1400d4380` region, `FUN_1400d6f70`) and HUD code: `displayAmountOfHPDMG?`, `displayCityOnMap`, `displayShortage`, `checkJammed?`, `renderEmpAmount?`, `FUN_14010a980`, `FUN_14014f370`, `FUN_1402fde80`. It is the game's general label call, so a mod can draw text natively by calling it from a hook that runs inside the render pass.
 
-GUI classes seen (Ghidra namespaces `GUI`, `Panel`, `ObjectList`): base constructor `GUI::GUI_2` `0x14012a910` (0xe70 bytes), `Panel::Constructor` `0x14012b230`, `ObjectList::ObjectList` `0x14012b0d0`, a `List` constructor `0x14012b000`, `GUI::Load` `0x140163110`, `GUI::Relink` `0x140165f70`, `GUI::HandleClick` `0x14012d050`. Do not trust Ghidra's 3640-byte `GUI` struct: it is the 1.151 `Body` layout reused as a placeholder. `FindGuiElement` `0x1401a9170` is a plain string compare.
+GUI classes seen (Ghidra namespaces `GUI`, `Panel`, `ObjectList`): base constructor `GUI::GUI_DefaultConstructor` `0x14012a910` (0xe70 bytes), `Panel::Constructor` `0x14012b230`, `ObjectList::ObjectList` `0x14012b0d0`, a `List` constructor `0x14012b000`, `GUI::Load` `0x140163110`, `GUI::Relink` `0x140165f70`, `GUI::HandleClick` `0x14012d050`. Do not trust Ghidra's 3640-byte `GUI` struct: it is the 1.151 `Body` layout reused as a placeholder. `FindGuiElement` `0x1401a9170` is a plain string compare.
 
 The font is a stock `hgeFont` that the game restyles before every draw: the label pass gets it from `0x1401a8710("dinpro_14_bold", scale, 2, 0xff73604c)` at `0x1400d445e`; other labels use `dinpro_45_black`, `flash_large`, `vcr_21`. Coordinates are the 1920x1080 virtual frame ([render-pipeline.md](render-pipeline.md) [game]). Calling convention: Windows x64, floats in `xmm1`/`xmm2` (which is why the decompiler shows `edx`/`r8d` for the bit patterns).
 

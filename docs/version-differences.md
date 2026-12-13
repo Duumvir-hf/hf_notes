@@ -263,7 +263,7 @@ Reading the list by theme (names only; contents not yet opened except where mark
 * **Level scripts:** one label per scenario inside the giant scenario function: `SomethingWithLevelSerias_SCR_MAP` (`0x140290a60`), `..._SCR_MISSILE` (`0x14029ebaf`), `..._SCR_BOMBERS`
   (`0x14029f2ed`), `..._SCR_CRAFTS_VS_MISSILE` (`0x14029f112`), `..._SCR_CRAFTS_VS_CRAFTS` (`0x14029f89e`), `..._SCR_COMBAT` (`0x14029d3df`), `..._SCR_CITY_GENERATED`, `..._SCR_EDITOR`,
   `..._SCR_EDITOR_EXTENDED`, `..._SCR_HALL`, `..._SCR_INTERMEDIA_01..03`, `..._SCR_RUINS`, `..._SCR_REINFORCE`, `..._SCR_PRESELECT`, `..._SCR_CREDITS`, `..._SCR_BUILDER`, `..._SCR_LEVEL_EDIT`,
-  `..._SCR_EMPTYWORLD`, `..._SCR_COMBAT_TEST`, plus `case_01..10` blocks. The parent function `SomethingWithLevelSerias` is at `0x140289850`; our `FUN_1402ac970` is very likely its 1.163 version
+  `..._SCR_EMPTYWORLD`, `..._SCR_COMBAT_TEST`, plus `case_01..10` blocks. The parent function `Screen_UpdateLevelSeria` is at `0x140289850`; our `FUN_1402ac970` is very likely its 1.163 version
   (address trend: other functions moved by +0x21000 to +0x23000 in this range) [guess]. This gives the **scenario map for `CraftsVsMissile` / `CraftsVsCrafts` / `Bombers`**, which `open-questions.md` lists as unread.
 * **Creature logic split:** `creatureLogic` plus named pieces (`_shipExitLever`, `_spawn_despawn_w_SFX`, `_recoilRelated`, `_keepCreatureInViewport`, `_lessThan9BulletsThing`, `_selectTargetAndMoveAround`, `_landing_related?`).
 * **Editor and shipworks:** `DefineEditorParts`, `loadShipworks?`, `DrawShipworksScreen`, `saveEditorDesigns?`, `memcmp_editor`, `EDITORCPP`, `ammoSelectButtonPress?` (relevant to the elevation mod and to the tooling roadmap).

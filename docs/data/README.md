@@ -23,7 +23,7 @@ Read the [porting guide](../porting-1151-1163.md) and [version differences](../v
 
 ## Rendering and GUI
 
-- [ClickFunc element catalog](rendering/clickfunc-elements.tsv), companion to [ClickFunc](../rendering/click-func.md).
+- [GUI_ClickFunc element catalog](rendering/clickfunc-elements.tsv), companion to [GUI_ClickFunc](../rendering/click-func.md).
 - [Pre-combat ammo GUI dump, 2026-10-16](rendering/gui-dump-precombat-ammo-2026-10-16.txt), evidence for the [pre-combat screen](../rendering/precombat-screen.md).
 
 ## Terrain

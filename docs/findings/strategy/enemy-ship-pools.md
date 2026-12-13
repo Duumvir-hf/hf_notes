@@ -14,29 +14,29 @@ design's price/strength scalar read from `design+0x15f8` (`retCreature154c_`
 `0x140219980`).
 
 An earlier pass misidentified several pools because Ghidra's decompiler dropped
-`XMM3` and stack arguments on `somethingSpawnShips` and labelled `Location`
+`XMM3` and stack arguments on `Fleet_SpawnRandomShips` and labelled `Location`
 (city) pointers as `Creature`. The verified campaign and non-campaign pool map:
 
 | Gameplay category | Function / site | Escadra `role` (`+0x3a8`) | How it actually works |
 |---|---|---|---|
 | **Strike Groups (SG)** | `Endgame_BuildEscadra` `0x1402077c0` (+ endgame phase-3 rider `0x1402629dd`) | `5` (`6` for Khiva wave) | Flagship vector + fill vector + `Tarantul ARM` / `Wasp`\|`Longbow` / `Typhon` extras. |
-| **City Garrisons** | `somethingSpawnShips` `0x140203b80`, **pool `0`** (via `Prologue_SpawnEventEscadra` `0x1402038e0`) | `2` | 13-ship base pool rolled to `citysize / (20\|30)` budget at all 4 city-generation sites in `restOfEventsPrologueAntIsaiah` `0x14028de70`. |
-| **Tactical Groups (Air & Missile)** | Post-roll `chanceA` / `chanceB` branches at tail of `somethingSpawnShips` (`0x1402058fe..0x140205adc`) | `2` docked; `3` (missile) / `4` (air) when detached as `TASKGROUP` (`0x14020e180`) | **Not a separate pool id!** Appended onto Pool-0 city fleets: `chanceA` adds `Longbow` (air TG); `chanceB` adds `Tarantul` + `Hound` + 50% `Eagle` + 50% `Tarantul MRL` (missile TG). Map UI & Intel Towers identify TGs by carrier/strategic-missile capability on non-SG fleets. |
+| **City Garrisons** | `Fleet_SpawnRandomShips` `0x140203b80`, **pool `0`** (via `Prologue_SpawnEventEscadra` `0x1402038e0`) | `2` | 13-ship base pool rolled to `citysize / (20\|30)` budget at all 4 city-generation sites in `restOfEventsPrologueAntIsaiah` `0x14028de70`. |
+| **Tactical Groups (Air & Missile)** | Post-roll `chanceA` / `chanceB` branches at tail of `Fleet_SpawnRandomShips` (`0x1402058fe..0x140205adc`) | `2` docked; `3` (missile) / `4` (air) when detached as `TASKGROUP` (`0x14020e180`) | **Not a separate pool id!** Appended onto Pool-0 city fleets: `chanceA` adds `Longbow` (air TG); `chanceB` adds `Tarantul` + `Hound` + 50% `Eagle` + 50% `Tarantul MRL` (missile TG). Map UI & Intel Towers identify TGs by carrier/strategic-missile capability on non-SG fleets. |
 | **Tarkhan personal ships** | `restOfEventsPrologueAntIsaiah` `0x14028f620` (campaign) & `endgameTarkhanShipNames?` `0x140238e70` (Khiva finale) | `NPC.m_ship_first` (`+0xd0`) / Khiva fleet | 11-ship `RandInt(1,11)` switch for named Tarkhans in cities (`FOR_TARKHAN`); 4-group flagship table for logic-10500 `ENDWAR_CARD` at Khiva. |
-| **Mercenary / hireable city ships** | `somethingSpawnShips` **pool `2`** (`0x1402a8342`) & **pool `4`** (`0x140262bda`) | `NPC` cards (`m_tarkhan == 0`) | Pool 2 stocks type-6 mercenary cities with up to 5 paid `FOR_HIRE` pier ships; pool 4 stocks non-Khiva endgame cities with up to 3 free `FOR_JOIN` ships (cheapest of roll). |
+| **Mercenary / hireable city ships** | `Fleet_SpawnRandomShips` **pool `2`** (`0x1402a8342`) & **pool `4`** (`0x140262bda`) | `NPC` cards (`m_tarkhan == 0`) | Pool 2 stocks type-6 mercenary cities with up to 5 paid `FOR_HIRE` pier ships; pool 4 stocks non-Khiva endgame cities with up to 3 free `FOR_JOIN` ships (cheapest of roll). |
 | **Tarkhan call-in reinforcements** | `addReinforceingShips` `0x14021b8c0` | Appended to player fleet / Khiva fleet | Tier 1 (8 ships) for `ASK_REINFORCE` / `DIPDIALOG_WIN`; tier 0 (5 ships) for Khiva finale escort. Full details: [mercenary-ships.md](mercenary-ships.md). |
 | **Trade Convoys** | `spawnTradeConvoy?` `0x140208660` | `1` | Dedicated hardcoded 1-trader (`Pegasus`/`Odissey`/`Kastor`/`Pollux`/`Kadesh Mk1`) + fuel-range escort drafter (not CV-budgeted). |
 | *(Dead / non-campaign)* **Skirmish waves** | `Fleet_GenerateShipNames` `0x140205ae0` → `Fleet_CreateRandomEscadraForSlot` `0x1401c2ba0` | `2` | 44-push (43 unique) 5-bucket catalogue used **only** in leftover `SCR_COMBAT_SKIRMISH` (`SavesSkirmish/`), never in the campaign. |
-| *(Editor only)* **Shipworks TEST** | `Fleet_BuildShopOffer` `0x140206950` | `2` | Only caller is `EDC_TEST_FIGHT` (`0x14013df2e`, Shipworks `TEST` button checkboxes `SMALL`/`MID`/`LARGE`/`CARRIER`). |
+| *(Editor only)* **Shipworks TEST** | `Shipworks_BuildTestFightShips` `0x140206950` | `2` | Only caller is `EDC_TEST_FIGHT` (`0x14013df2e`, Shipworks `TEST` button checkboxes `SMALL`/`MID`/`LARGE`/`CARRIER`). |
 
 ---
 
-## 1. `somethingSpawnShips` (`0x140203b80`–`0x140205adc`)
+## 1. `Fleet_SpawnRandomShips` (`0x140203b80`–`0x140205adc`)
 
 ### 1.1 Real ABI (register/stack verified)
 
 ```c
-void somethingSpawnShips(
+void Fleet_SpawnRandomShips(
     CVec<EscadraName> *out,      // RCX: output vector of 0x20-byte ship names
     float              budget,   // XMM1: target sum of design+0x15f8 (<= 0 skips roll)
     int                poolId,   // R8D: 0..4 (1 and 3 have no callers in 1.163)
@@ -94,7 +94,7 @@ Executed after the budget roll (overshooting `budget`):
    * if `0.5 < RandFloat(0, 1)`, appends **`"Eagle"`** (an A-100 missile cruiser in vanilla);
    * if `0.5 < RandFloat(0, 1)`, appends **`"Tarantul MRL"`**.
 
-### 1.5 Every live caller of `somethingSpawnShips`
+### 1.5 Every live caller of `Fleet_SpawnRandomShips`
 
 | Caller | Site | `poolId` | `budget` | `chanceA` / `chanceB` | `anySize` | Result |
 |---|---|---|---|---|---|---|
@@ -192,9 +192,9 @@ Dedicated non-budget composer (up to 30 convoys at campaign start via
   `<=40`, `<=75`, `>75`). **Never called in the campaign:** its only two callers
   are `Scene_ResetGlobalLinks` (`0x14028dd3f`, gated on `0x147fc6f80` which
   `SetSkirmishFlagsFromLevelName` `0x1402db350` sets only for `*Skirmish.seria`)
-  and `SomethingWithLevelSerias` (`0x1402c3fa2`, inside `scene == "SCR_COMBAT_SKIRMISH"`).
-* **`Fleet_BuildShopOffer` (`0x140206950`):**
-  Despite its Ghidra name, its sole caller is `!ClickFunc` `0x14013df2e` on GUI
+  and `Screen_UpdateLevelSeria` (`0x1402c3fa2`, inside `scene == "SCR_COMBAT_SKIRMISH"`).
+* **`Shipworks_BuildTestFightShips` (`0x140206950`):**
+  Despite its Ghidra name, its sole caller is `GUI_ClickFunc` `0x14013df2e` on GUI
   button **`"EDC_TEST_FIGHT"`** — the Shipworks Editor `TEST` dialog (`SMALL`,
   `MID`, `LARGE`, `CARRIER` checkboxes).
 
@@ -204,14 +204,14 @@ Dedicated non-budget composer (up to 30 convoys at campaign start via
 
 | `role` | Meaning | Producer |
 |---|---|---|
-| `0` | Default / test fleet | `SomethingWithLevelSerias` test scenes |
+| `0` | Default / test fleet | `Screen_UpdateLevelSeria` test scenes |
 | `1` | Trade Convoy | `spawnTradeConvoy?` `0x140209454` |
 | `2` | Garrison / city-docked fleet | `Prologue_SpawnEventEscadra` `0x140203a80`, `Escadra_TryTransferToGarrison` `0x1400eebd5`, tutorials, skirmish/editor test |
 | `3` | Tactical Missile Taskgroup | `0x14020e6ec` (`TASKGROUP` detachment with `aircraft == 0`) |
 | `4` | Tactical Air Taskgroup | `0x14020e6ec` (`TASKGROUP` detachment with `aircraft > 0`) |
 | `5` | Strike Group | `Endgame_BuildEscadra` `0x1402085e6`, prologue `"BOREY"`, dialog `"GOVERNOR"` |
 | `6` | Endgame Khiva Assault Group | `spawnEndgameShips?` `0x1402624ce` (overrides `5` → `6`) |
-| `7` | Player detached formation (fuel-check exempt) | `DetachShips?` `0x140201a60` |
+| `7` | Player detached formation (fuel-check exempt) | `Escadra_DetachShips` `0x140201a60` (inside `0x1402017a0`) |
 
 ## 7. Group-count sites
 
@@ -227,7 +227,7 @@ counts are the per-city `chanceA`/`chanceB` probabilities (pool `0` only).
 | Function | Address | First 16 bytes |
 |---|---|---|
 | `Fleet_CreateEscadraFromShips` | `0x1401c7060` | `48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20 57` |
-| `somethingSpawnShips` | `0x140203b80` | `48 8b c4 48 89 58 10 48 89 70 18 48 89 78 20 55` |
+| `Fleet_SpawnRandomShips` | `0x140203b80` | `48 8b c4 48 89 58 10 48 89 70 18 48 89 78 20 55` |
 | `Endgame_BuildEscadra` | `0x1402077c0` | `48 8b c4 48 89 58 08 55 56 57 41 54 41 55 41 56` |
 | `addReinforceingShips` | `0x14021b8c0` | `48 8b c4 48 89 58 18 55 56 57 41 54 41 55 41 56` |
 | `endgameTarkhanShipNames?` | `0x140238e70` | `48 89 5c 24 10 48 89 74 24 18 48 89 7c 24 20 55` |

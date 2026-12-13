@@ -25,7 +25,7 @@ Despite the name, the reserves are funded while the **pre-combat screen** is up,
 * `FUN_1402d9500` (called by `buildSquadPrecombatScreen` `0x1402d74ff`) rebuilds the lists `0x147fc73b0` (player ships from the fleet property list) and `0x147fc75a8` (from the second argument vector), then calls `InitBattleGunAmmoReserves(&DAT_147fc75a8)`.
 * `ammoSelectButtonPress_` `0x14026f880` first calls `InitBattleGunAmmoReserves(&DAT_147fc73b0)` (the reserve list), then rebuilds `AMMO_SELECT` for each card. It runs on screen entry **and after every ammo click**.
 
-The click path (`ClickFunc`):
+The click path (`GUI_ClickFunc`):
 * `AMMO_SELECT` branch at `0x140137cde`: refund the card's ship (`0x1402698c0` at `0x140137d17`), then for each gun whose `FindAmmoIndex` (`0x14015f9a0`) equals the clicked entry (`gui+0xc00`) write `gui+0xc04 -> gun+0x850` and `gui+0xc08 -> gun+0x854`, then call `0x14026f880`.
 * `AMMO_SELECT2` branch at `0x140137e27`: same (refund `0x140137e70`, call `0x140137f73`).
 

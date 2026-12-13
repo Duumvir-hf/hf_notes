@@ -31,7 +31,13 @@ second click/input detour.
    ```
 
    This copies borrowed input strings into native storage. It is not merely
-   a name setter; the floating arguments and Win64 stack layout matter.
+   a name setter; the floating arguments and Win64 stack layout matter. The
+   historical shape above is incomplete: the body reads six stack strings/scale
+   slots and two mesh extents. Do **not** call this initializer with stack
+   arguments from a Patchy callback - Patchy's register-save frame shifts them,
+   which crashed the 14-slot CCU experiment at `0x14016a463`. Read the
+   [GUI shell initializer frame](../docs/findings/engine/gui-shell-initializer-frame.md)
+   and prefer direct field writes.
 6. Apply the template's stage/layer and intended flags. A button is focusable
    and clickable; a label is neither, with empty backgrounds. Shipworks roster
    labels use `flash_large_shadow`, scale 1, left alignment.
@@ -88,7 +94,7 @@ registry. See the [report analysis](../../highfleet-allies/docs/ally-gui-v0.14.5
 
 ## Own exactly one background sprite where that is the recipe
 
-`SetBackground_` (`0x14001be50`) **allocates/appends**, including when the final
+`Body_AddSprite` (`0x14001be50`) **allocates/appends**, including when the final
 argument is `-1`; that argument is an insertion position, not a replacement slot.
 Calling it on every repaint accumulates sprites.
 
@@ -98,7 +104,7 @@ Current pre-combat `paint_button`:
    pointer-size alignment and a bounded capacity (4096 maximum in current code).
 2. With one sprite, use native name setter `0x1402e2030` on that existing Sprite.
    The setter skips an unchanged resource name.
-3. With none, call native `SetBackground_` once.
+3. With none, call native `Body_AddSprite` once.
 4. With multiple accumulated sprites, validate their pointers, clear through
    `ObjectArray_DeleteAll` (`0x14004bb10`), then create one. This uses native
    deleting destructors, not Rust `drop` or a guessed `free`.
@@ -114,7 +120,7 @@ once covered the screen with a large paper texture. Start with known small
 
 ## Clicks, movement and hiding
 
-- `ClickFunc` (`0x14012f120`) receives `(context, gui, button, id)` in
+- `GUI_ClickFunc` (`0x14012f120`) receives `(context, gui, button, id)` in
   RCX/RDX/R8/R9. Ally's entry hook can consume its names and skip the original;
   unowned events continue unchanged. The native caller ignores its return.
 - Check the screen/visibility gate and left button (`1`) before acting.
@@ -122,7 +128,7 @@ once covered the screen with a large paper texture. Start with known small
   One physical click was observed arriving twice. Debounce is not a general
   replacement for proper press/release/text-input semantics.
 - Use unique prefixes; route handlers through one dispatcher instead of
-  each feature patching ClickFunc independently.
+  each feature patching GUI_ClickFunc independently.
 - For moving pre-combat cards, follow actual card geometry each input tick.
   Slot position and ship identity differ when cards swap: plane columns follow
   their ship. Do not use one-time build positions or stale slot-to-ship mapping.

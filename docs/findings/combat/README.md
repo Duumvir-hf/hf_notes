@@ -15,6 +15,7 @@ Start with the [weapons index](weapons-index.md): it links routines, corrections
 ## Projectiles and damage
 
 - [Shell detonation paths](shell-detonation-paths.md)
+- [Shell and sprite brightness/opacity](shell-sprite-brightness.md) — 180 mm light power, FX particle RGBA, and why `Body.opacity` is not the flash control
 - [Blast and penetration](blast-and-penetration.md)
 - [Explosion damage: 1.151 versus 1.163](explosion-damage-1151-vs-1163.md)
 - [Contact damage and fire](contact-damage-and-fire.md)

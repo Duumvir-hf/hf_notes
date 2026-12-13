@@ -2,7 +2,7 @@
 
 Program: `Highfleet.exe.unpacked.exe` v1.163, image base `0x140000000`.
 Re-audited 2026-11-12 from `Npc_RegisterProperties` (`0x14023fbd0`),
-`somethingHireShips?` (`0x140266100`), `!ClickFunc` (`0x140136a75`),
+`somethingHireShips?` (`0x140266100`), `GUI_ClickFunc` (`0x140136a75`),
 `Prologue_SpawnEventGroups` (`0x1402a7f60`), `spawnEndgameShips?` (`0x140261a20`),
 `restOfEventsPrologueAntIsaiah` (`0x14028de70`), and `addReinforceingShips`
 (`0x14021b8c0`). Tags: [code].
@@ -18,16 +18,16 @@ The earlier 2026-10-30 note conflated city mercenary ships with
    `m_ship_first == <design name>`.
    * **Campaign mercenary cities** (`Location+0x25c == 6`): stocked at worldgen
      by `Prologue_SpawnEventGroups` (`0x1402a8342`) with up to **5** ships rolled
-     from `somethingSpawnShips` **pool 2** (28 pushes / 27 unique designs,
+     from `Fleet_SpawnRandomShips` **pool 2** (28 pushes / 27 unique designs,
      budget `citysize / 20.0`).
    * **Endgame cities** (all non-Khiva cities during Nuclear War): wiped and
      restocked by `spawnEndgameShips?` (`0x140262bda`) with up to **3** cheapest
-     ships rolled from `somethingSpawnShips` **pool 4** (14 designs), shown as
+     ships rolled from `Fleet_SpawnRandomShips` **pool 4** (14 designs), shown as
      free `FOR_JOIN` cards because `Profile.endWar != 0`.
 2. **Named Tarkhan personal ships (`FOR_TARKHAN`):**
    `NPC` records with `m_tarkhan == 1` (`+0xf9`). Rendered on the same city pier
    strip (`somethingHireShips?` `0x140266100`), but clicking starts `HELLO_<NAME>_1`
-   diplomacy (`!ClickFunc` `0x140136a75`) instead of buying. Their personal ship
+   diplomacy (`GUI_ClickFunc` `0x140136a75`) instead of buying. Their personal ship
    (`m_ship_first`) is rolled at campaign start (`0x14028f620`) from an **11-ship
    switch**, and joins your fleet on `DIPDIALOG_WIN`.
 3. **Call-in reinforcement / scripted ships (`addReinforceingShips` `0x14021b8c0`):**
@@ -55,7 +55,7 @@ The earlier 2026-10-30 note conflated city mercenary ships with
 
 ---
 
-## 2. City Pier Strip (`somethingHireShips?` `0x140266100` & `!ClickFunc` `0x140136a75`)
+## 2. City Pier Strip (`somethingHireShips?` `0x140266100` & `GUI_ClickFunc` `0x140136a75`)
 
 * On landing in `CURRENT_LOCATION`, `somethingHireShips?` filters `Profile->npcs`
   by `npc->m_location == location->name` (`+0xc8`), instantiates a live preview
@@ -73,12 +73,12 @@ The earlier 2026-10-30 note conflated city mercenary ships with
 
 ### Pools feeding city hire cards
 
-* **Campaign Mercenary Cities (`somethingSpawnShips` pool 2, 28 pushes / 27 unique):**
+* **Campaign Mercenary Cities (`Fleet_SpawnRandomShips` pool 2, 28 pushes / 27 unique):**
   `Yars, Yars Mk2, Mockingbird, Skylark, Tanker, Rook, Lightning, Fenek,
   Navarin, Scarab, Meteor Mk3, Fatman, Flower, Intrepid, Fearsome (x2), Jaguar,
   Paladin Mk2, Gladiator, Gepard, Archangel, Kormoran, Negev, Voskhod, Wasp,
   Longbow, Egida Mk2, Triumphant`.
-* **Endgame Free City Ships (`somethingSpawnShips` pool 4, 14 designs):**
+* **Endgame Free City Ships (`Fleet_SpawnRandomShips` pool 4, 14 designs):**
   `Tanker, Fenek, Scarab, Fatman, Intrepid, Paladin Mk2, Gladiator, Fearsome,
   Gepard, Archangel, Kormoran, Negev, Voskhod, Wasp`.
 
