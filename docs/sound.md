@@ -102,7 +102,7 @@ The call must run on the **game thread**. A per-frame, always-running site that 
 
 `playSFXSound` returns only `1.0`/`-1.0`, never a handle, so a mod cannot stop a sound through the
 call itself. The game keeps a record per playing sound, which can be found to stop its channel.
-The contributor reports a probe run (`hf_gun_mechanics` v0.15.0-probe) and three earlier crashes
+The contributor reports a probe run and three earlier crashes
 (2026-11-15); those runs were not independently reproduced. The layout and native cleanup paths
 below were checked against Ghidra's Steam 1.163 program on 2026-11-16 [code]. The corrected mod-side
 stop recipes below have not been validated in game.
