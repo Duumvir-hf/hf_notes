@@ -2,7 +2,7 @@
 Work-list item 7 ([data/ghidra-miner-worklist-2026-10-20.md](../../ghidra/2026-10-20/ghidra-miner-worklist-2026-10-20.md)). Tags: [code] read in Ghidra this session, [prior] from earlier notes/comments, [open].
 
 ## When a ship counts as lost: `ShipStatusCheck` 0x14006ab70 (name in Ghidra; decompile read today) [code]
-Run for every AI tick (`aiShipDriver`) and for the strategic fleet; skipped when the ship's state `+0xbdc == 6`. Variables: `bVar7` = side flag `+0xad4 < 0` (enemy side), `bVar8` = campaign/mode condition (`IS_IN_CAMPAIGN_` or `BOOL_147fc6fd2` with a profile link `+0xa70` whose `+0x168 != 0`, else neither `DAT_147fc6fd4` nor `DAT_147fc6fc8`). The checks apply when `bVar7 || bVar8`. The ship is flagged lost (`bVar9`) when:
+Run for every AI tick (`AiShip_RunDriver`) and for the strategic fleet; skipped when the ship's state `+0xbdc == 6`. Variables: `bVar7` = side flag `+0xad4 < 0` (enemy side), `bVar8` = campaign/mode condition (`IS_IN_CAMPAIGN_` or `BOOL_147fc6fd2` with a profile link `+0xa70` whose `+0x168 != 0`, else neither `DAT_147fc6fd4` nor `DAT_147fc6fc8`). The checks apply when `bVar7 || bVar8`. The ship is flagged lost (`bVar9`) when:
 1. battle TWR `+0x1604 == 0` (an engine bank sum `+0x1664`/`+0x1668` is 0), unless the design name is exactly `"Titan"`;
 2. bank thrust `+0x1664 + +0x1668 < mass +0x15b8 * 9.82` (x0.25 under debug flag `DAT_147fc6f82`): shows `LOW_THRUST_MSG`; also skipped for `"Titan"`;
 3. fuel `+0x1638 == 0` in a campaign / arcade battle;

@@ -8,7 +8,7 @@ visibility, lighting, depth, shake and lifetime; no per-frame draw decision rema
 
 ## Why a return hook
 
-`initializeFleetMapGui?` `0x1401e2300` creates `MAPMODE_FLEET` and its vanilla controls in one
+`GUI_initializeFleetMapGui` `0x1401e2300` creates `MAPMODE_FLEET` and its vanilla controls in one
 pass, then sets the panel `Link` at `0x1401e332b`. The function has exactly one `RET`
 (`0x1401e4a85`); the epilogue block at `0x1401e4a7c` is:
 
@@ -46,7 +46,7 @@ For each of `CCU_BTN`, `CCU_KNOB_L`, `CCU_KNOB_R`, `CCU_COUNT`:
    `0x48`, font `0x50`, scale `0x58`; x/y are `XMM2`/`XMM3`. (The maintainer's list starts at
    the callee-entry `[rsp+0x28]`, one slot higher because the return address is on the stack.)
    All string pointers must be non-null; unused ones are `""`.
-4. `SetBackground_(child, 0, name, -1.0f, false, -1)`. The index becomes `Sprite+0x114` and is
+4. `Body_AddSprite(child, 0, name, -1.0f, false, -1)`. The index becomes `Sprite+0x114` and is
    added to the body stage by `Body_UpdateHudMarkers`; 0 keeps the campaign layer.
    * Button: `button_artillery`.
    * Knobs: `radio_switch_01_sh`, offset its sprite position `+0x58/+0x5c` by `+5/+10`, then
@@ -75,7 +75,7 @@ The knobs keep the 0.5 sprite scale and the native shadow offset `+5/+10`.
 
 ## Input
 
-* `ClickFunc` (`0x14012f120`): `CCU_BTN` opens the shelling menu and swallows the click (it
+* `GUI_ClickFunc` (`0x14012f120`): `CCU_BTN` opens the shelling menu and swallows the click (it
   refuses while a warhead is armed, `MAP_TARGET_TOOL`); `CCU_KNOB_L/R` also return true so a
   press on a knob cannot start a map drag.
 * `GUI_WheelFunc` (`0x140159440`): an entry hook at `0x140159449` matches the two knobs and
@@ -93,7 +93,7 @@ The `Body_UpdateRenderTransform` stage detour, the M11 fallback draw, the `hgeFo
 
 * The return hook depends on `0x1401e4a7c` being the aligned saved-register block; the address
   is re-checked in 1.163 and the function has one `RET`.
-* `GUI_ConfigureShell`'s width/height were verified against the callee: caller `0x20/0x28`,
+* `Body_ConfigureGuiShell`'s width/height were verified against the callee: caller `0x20/0x28`,
   callee-entry `0x28/0x30`.
 * `resetGuiStrings` clears only the media handle and backnames, confirmed from the 1.163 body.
 * Failure is logged once as `CCU: native controls not built: …`; success as
@@ -117,7 +117,7 @@ CCU_KNOB_R[Gui] act=2 pos=(-88,-287)  size=40x41
 
 Two gaps remained:
 
-* **Button click.** The `ClickFunc` handler required `OVERLAY_LIVE`, which is set from the
+* **Button click.** The `GUI_ClickFunc` handler required `OVERLAY_LIVE`, which is set from the
   tick and can be false at the input moment. v0.3.65 removed that gate (keeping only
   `map_ready`, prelanding and the missile-targeting guard), added
   `CCU: button click …` / `CCU: shelling menu open=…` logs, and swaps the button sprite to
@@ -228,7 +228,7 @@ Rollback anchor for the last build before this change: tag `ccu-known-good-v0.3.
 (`case 6` at the event drain: `+0x90 += (float)key`). When it is non-zero, it picks
 `g_pHighlightedGuiElement` (or `g_pHeldShipPart` if a ship part is held) and calls the GUI wheel
 virtual at vtable `+0x2b0` (`0x14018e486`, `XMM1 = InputTask+0x90`). That slot is
-`Radio_HandlePanelClick` (`0x14012ee40`), which checks active (`[vtable+0x78]`) and `wheelable`
+`GUI_HandleWheel` (`0x14012ee40`), which checks active (`[vtable+0x78]`) and `wheelable`
 (`Body+0xa3b`), then calls `GUI_WheelFunc(context, element, delta)` with the element in RDX and
 the delta in XMM2.
 
@@ -253,7 +253,7 @@ CCU keeps its own `delta * mouseWheel / 10.0` so the feel stays the one already 
 The function's first bytes are `48 85 D2` (`test rdx,rdx`) and `0F 84 B5 11 00 00`
 (`jz 0x14015a5fe`) — the null guard — then `48 8B C4` (`mov rax,rsp`) and `48 89 58 08`
 (`mov [rax+8],rbx`) at `0x140159449`, and `push rbp` at `0x140159450`. The only code caller is
-`Radio_HandlePanelClick`, which already dereferenced the element, so the hook is placed *after*
+`GUI_HandleWheel`, which already dereferenced the element, so the hook is placed *after*
 the null guard and steals the two `mov`s (7 bytes). The trampoline calls the handler, and on a
 match returns a bare `ret` (skipping the whole native body, which swallows the wheel); otherwise
 it replays the two stolen instructions and jumps back at `0x140159450`.
@@ -269,7 +269,7 @@ angles and refreshes the counter text. The one-shot line
 `DRAG_TOTAL`, `OVERLAY_LIVE`, `LAST_SHAKE`, `LAST_POINTER`, `pointer_checked`, `knob_at`,
 `update_input`, `on_push_event` and `clear_input_capture`. Knob dragging is gone with them; the
 wheel is the only knob input, as on the vanilla knobs. `set_flags` now gives the knobs
-`clickable = 1` so `ClickFunc` sees and swallows their press.
+`clickable = 1` so `GUI_ClickFunc` sees and swallows their press.
 
 `shade_pass_active` and its `QUIT_SHADE_*`/`SHADE_AMOUNT`/`ELEMENT_CODE`/`CODE_GUI` constants are
 retained as the verified shade-test reference (marked `#[expect(dead_code, ...)]`); they no

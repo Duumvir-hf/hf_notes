@@ -183,7 +183,7 @@ Not `Body::Reflect`; it is a separate builder called for the hull.
 1. It first skips the whole thing if the hull already has a child of id 0x38E.
 2. Loop of 4:
    - Allocate a game `Body` (0xA40 bytes), construct it, name it ANTENNA_PART and set its id to 0x38E.
-   - Call `CreateShell_(body, x, y - 3.5 x n, 1.0, 1.0, density = 1e-06, vertices = -1)`.
+   - Call `CreateShell(body, x, y - 3.5 x n, 1.0, 1.0, density = 1e-06, vertices = -1)`.
    - That makes a 4-vertex diamond fixture (radius 0.707) with **density 1e-06, not 0** [V].
    - `Body+0x1D0` is the density; Body_CreateB2Body makes the b2Body dynamic (type 2) when it is > 0, so every antenna link is a **dynamic body with tiny density** [V].
 3. Each link gets its own game `Body` and its own b2Body, and its own fixture. They are not part of the hull's body.

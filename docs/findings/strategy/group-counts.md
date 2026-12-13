@@ -116,18 +116,18 @@ In `spawnEndgameShips?`:
 ## 3. Tactical Air / Missile Groups — per-city chance, not an integer count
 
 Tactical groups are appended onto pool-0 garrison fleets by the `chanceA` /
-`chanceB` post-roll branches of `somethingSpawnShips` (`0x140203b80`), so the
+`chanceB` post-roll branches of `Fleet_SpawnRandomShips` (`0x140203b80`), so the
 number of tactical groups in total is driven by those per-city probabilities
 (vanilla `0.15` normal / `0.20` hard, `0` within 5000 of `"UR"` on normal — the
 near-UR zeroing happens in `Prologue_SpawnEventEscadra` `0x1402038e0`, which
 forwards them as `XMM3` / `[RSP+0x28]`).
 
-* Callers of `somethingSpawnShips` with non-zero chances: only the four
+* Callers of `Fleet_SpawnRandomShips` with non-zero chances: only the four
   `Prologue_SpawnEventEscadra` sites in `restOfEventsPrologueAntIsaiah`
   (`0x14028e9f6`, `0x14028ecc8`, `0x14028efe3`, `0x14028f477`, all pool `0`).
   Mercenary pools (`0x1402a8342` pool `2`, `0x140262bda` pool `4`) pass `0.0`.
 * **Hook:** no new site needed — adjust `chanceA`/`chanceB` inside the existing
-  `somethingSpawnShips` entry detour, gated on `poolId == 0`, so merc pools keep
+  `Fleet_SpawnRandomShips` entry detour, gated on `poolId == 0`, so merc pools keep
   their vanilla `0.0`. Scaling the chance is what scales the total number of
   tactical groups (`0` disables the type, `>= 1` gives every city one).
 

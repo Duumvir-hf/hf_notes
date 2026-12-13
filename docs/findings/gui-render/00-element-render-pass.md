@@ -36,11 +36,11 @@ in the program was modified.
 | `0x1402566c0` | `Gui_SetScreenShade` (0x72 B) | disassembly | mode + node link + 6 scalars |
 | `0x1401ca120` | `Gui_CreateBlackOverlay` (0x1c1 B) | `decompile_function` | full-screen `"BLACK"` mesh body, stage/colour/opacity/logic |
 | `0x1402130b0`, `0x140213fc0` | `Gui_BlackoutOverlay_BeginClear` / `_BeginOpaque` | `decompile_function` + xref list (35 sites) | event-armed fade singleton `DAT_143a13b08` |
-| `0x1402ac970` | `SomethingWithLevelSerias` (oversized, 118 KB) | xref scan + `disassemble_bytes` windows only | shade calls, blackout calls, candidate-C colour block |
+| `0x1402ac970` | `Screen_UpdateLevelSeria` (oversized, 118 KB) | xref scan + `disassemble_bytes` windows only | shade calls, blackout calls, candidate-C colour block |
 | `0x140006d70`, `0x140011810`, `0x140194d20` | destructors used by `Gui_ClearChildLists` | `get_function_by_address` | `Array_DestroyStringRange32Alt`, `Link_UnlinkFromNode` |
 
 Not attempted, by rule: `decompile_function` on `Gui_RenderElementPass`,
-`VideoTask_RenderMapScene`, `SomethingWithLevelSerias`.
+`VideoTask_RenderMapScene`, `Screen_UpdateLevelSeria`.
 
 ---
 
@@ -52,7 +52,7 @@ symptom is usually one of them failing while the other still works:
 | # | path | entry | what it draws | driven by |
 |---|---|---|---|---|
 | **P1** | body/sprite pass | `0x14030b9c0` loop in `VideoTask_RenderMapScene` | each body's **first sprite** (`body+0x8b8`) through `Hud_DrawSpriteAt`, or its mesh through vtable `+0x248` | the global body list `0x143a51280`, count `0x143a51154` |
-| **P2** | element content pass | vtable slot `+0x350` → `Gui_DrawElement` `0x14012e7e0` → `Gui_RenderElementPass` `0x14014f370` | the **per-identifier content**: clock, alert hints, loot bar, map chart text, map marks, missile widgets, radar scopes, radio panels, fuel readouts | whoever calls the element's draw virtual (panels call it as their base draw, e.g. `Panel_Draw` `0x1401675ce`, `Slider_Draw` `0x1401680a0`, `Gui_DrawAmmoPanel` `0x140167296`) |
+| **P2** | element content pass | vtable slot `+0x350` → `Gui_DrawElement` `0x14012e7e0` → `Gui_RenderElementPass` `0x14014f370` | the **per-identifier content**: clock, alert hints, loot bar, map chart text, map marks, missile widgets, radar scopes, radio panels, fuel readouts | whoever calls the element's draw virtual (panels call it as their base draw, e.g. `Panel_Draw` `0x140167310`, `Slider_Draw` `0x140167cc0`, `Gui_Draw` `0x140166420`) |
 | **P3** | text-grid pass | `TextGrid_LayoutProjected` `0x140168410` / `Body_DrawTextGrids` `0x140168c00` | the `Distortion`/`TextGrid` nine-slice behind buttons (`element+0xb78`) | the same element draw virtual (`+0x2c8`) |
 
 `Gui_RenderElementPass` is therefore **not** a generic "draw this element's sprites" routine.
@@ -472,7 +472,7 @@ stamp — exactly the `hf-ccu` v0.3.34 blink recorded in `strategic-map-gui.md`.
 |---|---|---|---|---|---|---|---|
 | **A** | full-screen `"BLACK"` overlay body, `Gui_CreateBlackOverlay` `0x1401ca120` | `meshColor`, `opacity` `+0x8f8`, `stage` | **overlay polygon**, alpha-blended to black | body/sprite pass (P1), before the stage loop and M11 | **yes** — opacity steps to 1.0 in one frame; then fades over `duration` | **yes** | **no** (M11 is after P1) |
 | **B** | screen-shade post-process, `0x14030db31` | six shader scalars | full-frame **post-process** | after stage loop 1 **and** after M11, before bloom and loop 2 | **yes** — a mode/scalar write, no easing of its own | **yes** | **yes** |
-| C | per-sprite colour toggle in `SomethingWithLevelSerias` | sprite `+0x118` = `0x777777` or `0xffffff` | per-element RGB (~×0.47 / ×1.0) | gameplay tick, before the frame | yes, but per element | only if every element is visited | no |
+| C | per-sprite colour toggle in `Screen_UpdateLevelSeria` | sprite `+0x118` = `0x777777` or `0xffffff` | per-element RGB (~×0.47 / ×1.0) | gameplay tick, before the frame | yes, but per element | only if every element is visited | no |
 | D | bloom/prebloom composite `0x14030ddcd` | additive bloom | full-frame post-process | after the shade | follows scene content, not events | yes | yes |
 | — | `handleLightShifts?` `0x1401b2320` | HUD-marker light grid | per-marker | marker draw | — | **no** — ruled out for panels | no |
 | — | `Body_GetInheritedLightShift` | nothing (reads `+0x8f8` only) | — | — | — | **no global term** | — |
@@ -480,7 +480,7 @@ stamp — exactly the `hf-ccu` v0.3.34 blink recorded in `strategic-map-gui.md`.
 Candidate A is new in this pass and matches the report best. `Gui_CreateBlackOverlay`:
 
 ```text
-1401ca120  New(0xe70); GUI::GUI_2(node, 0)
+1401ca120  New(0xe70); GUI::GUI_DefaultConstructor(node, 0)
            Level_m_world->vtable[+0x50](node, 0, 0)       ; register as a body
            node->vtable[0xb]("BLACK", 0,0, frameW, frameH, ..., "flash_large_shadow", 1.0)
 1401ca1xx  node->stage(+0x8d8)   = zOrder                  ; caller-chosen layer
@@ -507,14 +507,14 @@ Candidate A is new in this pass and matches the report best. `Gui_CreateBlackOve
   `0x1402130b0` arms the opposite transition. The state machine rotates `+0x3cc` between
   2 and 3, so the overlay is **sustained while the state lasts**, then fades out over
   `logicF2`.
-* Call sites read (`SomethingWithLevelSerias`, 35 `Begin*` call sites in total):
+* Call sites read (`Screen_UpdateLevelSeria`, 35 `Begin*` call sites in total):
 
   | site | call | colour | delay `XMM0` | duration `XMM2` | z-order |
   |---|---|---|---|---|---|
   | `0x1402b1908`–`0x1402b1915` | `BeginClear` | `0xff000000` | `0.5` (`0x1403527a4`) | `1.0` (`0x1403524d8`) | `0x45` (`R9D`) |
   | `0x1402b1d0e`–`0x1402b1d2e` | `BeginOpaque` | `0xff000000` | `0.5` | `1.0` | `0x45` (stack `[RSP+0x20]`) |
 
-  Every `MOV EDX, 0xff000000` before a `Begin*` call in `SomethingWithLevelSerias` is black;
+  Every `MOV EDX, 0xff000000` before a `Begin*` call in `Screen_UpdateLevelSeria` is black;
   the only other colours seen while scanning that function's immediates are `0x777777` and
   `0xffffff` in the candidate-C block (§5.4). **So A darkens, it does not brighten.**
 * Stage `0x45` is the last stage of the stage loop and the same stage as the cursor and
@@ -595,12 +595,12 @@ conditions **not read**]:
 
 | caller | site | mode |
 |---|---|---|
-| `SomethingWithLevelSerias` `0x1402ac970` (the strategic-level tick) | `0x1402c61f6` | `2` (`ECX=2` at `0x1402c61f1`) |
-| `SomethingWithLevelSerias` | `0x1402c7205` | `2` (`ECX=2` at `0x1402c7200`) |
-| `!ClickFunc` `0x14012f120` | `0x14013444e`, `0x140139d19` | not read |
-| unattributed region (inside/next to `SomethingWithLevelSerias`' span) | `0x1402b3d60`, `0x1402b6463`, `0x1402b6dc9`, `0x1402ba875`, `0x1402bb34a`, `0x1402bec4c`, `0x1402c118f` | not read |
+| `Screen_UpdateLevelSeria` `0x1402ac970` (the strategic-level tick) | `0x1402c61f6` | `2` (`ECX=2` at `0x1402c61f1`) |
+| `Screen_UpdateLevelSeria` | `0x1402c7205` | `2` (`ECX=2` at `0x1402c7200`) |
+| `GUI_ClickFunc` `0x14012f120` | `0x14013444e`, `0x140139d19` | not read |
+| unattributed region (inside/next to `Screen_UpdateLevelSeria`' span) | `0x1402b3d60`, `0x1402b6463`, `0x1402b6dc9`, `0x1402ba875`, `0x1402bb34a`, `0x1402bec4c`, `0x1402c118f` | not read |
 
-Two shade calls inside `SomethingWithLevelSerias` plus seven in the adjacent unattributed
+Two shade calls inside `Screen_UpdateLevelSeria` plus seven in the adjacent unattributed
 region are the strongest available signal that an event-driven change can rewrite the whole
 frame. The *specific* trigger for each site (take-off vs. missile impact vs. landing) was
 **not read**: those bodies are in the oversized functions this study may not decompile.
@@ -641,7 +641,7 @@ Practical consequence for the two observed symptoms:
 ### 5.4 Candidate C, and what I checked and did *not* find
 
 The one per-element colour writer that is driven by world/clock state is inside
-`SomethingWithLevelSerias`, in the block `0x1402c5eb6`–`0x1402c5fb4`:
+`Screen_UpdateLevelSeria`, in the block `0x1402c5eb6`–`0x1402c5fb4`:
 
 ```text
 1402c5eb6  R12 = [R13+0x8c8] ; RSI = [R13+0x8c0]      ; a body's sprite vector
@@ -678,7 +678,7 @@ Other results:
 * The six mode-2 scalars' semantics (which one is brightness, tint, blur or alpha) were
   **not read**; only their storage and their consumer are confirmed.
 * Whether take-off itself calls `Gui_SetScreenShade` — unconfirmed. The strongest fact is
-  that `SomethingWithLevelSerias`, the strategic-level tick, sets mode 2 in two places.
+  that `Screen_UpdateLevelSeria`, the strategic-level tick, sets mode 2 in two places.
 
 ---
 
@@ -713,7 +713,7 @@ Confirmed [code]:
     `0x1401ca120`): stage from the caller (`0x45` at the two sites read), `opacity` set to
     `1.0` in one frame, `meshRender = 1`, `meshColor = colour`, `logic = 10000` with
     `delay`/`duration` fields, armed through `Gui_BlackoutOverlay_BeginClear`
-    `0x1402130b0` / `_BeginOpaque` `0x140213fc0` from `SomethingWithLevelSerias`
+    `0x1402130b0` / `_BeginOpaque` `0x140213fc0` from `Screen_UpdateLevelSeria`
     (`0x1402b1915`, `0x1402b1d2e`, … 35 sites). It is submitted by P1, i.e. **before M11**.
 
 Uncertain / not read:

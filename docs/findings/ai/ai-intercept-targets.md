@@ -10,7 +10,7 @@ The cause is in the game, not in the mod's data: the threat-list builder selects
 "Interception" here means two things that share one target: **guns firing at an incoming missile (CIWS-style)** and **anti-air launchers (Sprint class) firing at it**. A ship has two separate targets: the *ship target* (`+0xaf8` Link, node `+0xb00`, chosen by `FUN_140078b40`, see [../battle-ally.md](../ships/battle-ally.md)) and the *missile target* (Link `+0xb10`, node `+0xb18`), which this page is about.
 
 ## The pipeline, once per AI tick [code]
-`aiShipDriver` (`0x1400739c0`, Ghidra "shipKill?") runs it for every AI-run ship, enemy and ally alike. In the branch that starts at `0x140073bb4`:
+`AiShip_RunDriver` (`0x1400739c0`, Ghidra "shipKill?") runs it for every AI-run ship, enemy and ally alike. In the branch that starts at `0x140073bb4`:
 
 1. **Clear** the ship's threat list (vector at creature `+0xca0`, end pointer `+0xca8` set back to begin).
 2. **Build** it: `0x1400625a0` (Ghidra `rep_1400601a0_...free`) with `param_3 = 0` (no range limit) and `param_4 = 0`.

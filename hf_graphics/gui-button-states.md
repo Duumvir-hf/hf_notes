@@ -31,21 +31,21 @@ smaller area" a mod sees when it compares its own whole-sprite tint with the gam
 
 **Layer 2 — the frame sprite swap (a separate, checked state).** `Sound_UpdateRadioBandNoises`
 (`0x14013e9da` to `0x14013ea0f`) points the canvas's frame sprite at `button_03_check`
-(Static1 4011,3766,80x54) through `Gui_SetSpriteAnimation`; `handleRadioPanelSounds_`
+(Static1 4011,3766,80x54) through `Gui_SetSpriteAnimation`; `handleRadioPanelSounds?`
 (`0x140159095`) points it back at `button_03_on`. Both are **frames with a transparent interior**
 (`button_03_check` is 71% opaque, centre alpha 0), designed to sit over a plate.
 
 The two layers are not alternatives: a mission card pressed by the player shows the grey
 `gui_std_click` fill from layer 1, and the frame art of layer 2 changes only when the click handler
 runs. A map-panel button such as `MAPMODE_INTERCOM` has **no `backnameUse` at all**
-(`initializeFleetMapGui?` `0x1401e450e` sets only `backname` and `backnameFocus`), so for those
+(`GUI_initializeFleetMapGui` `0x1401e450e` sets only `backname` and `backnameFocus`), so for those
 buttons layer 2 *is* the whole pressed look.
 
 ### A button painted into a panel texture
 
 Static buttons need no sprite of their own: the game bakes them into the panel art. A mod button can
 do the same — paint it into `fleet_panel_04` (`Media/Tex/Mapmode2.png`, rect 3445,3411,461x660,
-hotspot 230,330), which `initializeFleetMapGui?` adds to `MAPMODE_FLEET` with `SetBackground_`.
+hotspot 230,330), which `GUI_initializeFleetMapGui` adds to `MAPMODE_FLEET` with `Body_AddSprite`.
 Nothing in any `.res` changes, because the art is inside an animation that already exists.
 
 **What is left for a mod is the interaction area and the pressed look, and the pressed look has to be
@@ -64,7 +64,7 @@ Converting sheet coordinates to screen coordinates for that panel, at 1920x1080:
   `+0x2c0` call at `0x1401e2f7d`.
 * `Body_ProjectPointToScreen` (`0x14004ec80`) adds the screen centre (`DAT_14801fd10` / `_14`) for a
   GUI root, so GUI coordinates are centre-origin: the element sits at (1505.5, 540).
-* `SetBackground_` places the `fleet_panel_04` sprite at (-187, -410) (`0x1401e32a5`), and
+* `Body_AddSprite` places the `fleet_panel_04` sprite at (-187, -410) (`0x1401e32a5`), and
   `Sprite_PrepareRenderQuad` (`0x1402e02c0`) adds the sprite position to the base position, so the
   art's hotspot point is at (1318.5, 130) and its top-left corner at (1088.5, -200).
 * An art pixel at panel-rect offset (ax, ay) therefore lands at (1088.5 + ax, -200 + ay).
@@ -155,8 +155,8 @@ Sprite * Gui_SetSpriteAnimation(Gui *element, char *name, int index, bool asFile
   if (index < (element->sprites.end - element->sprites.begin) >> 3) {   /* +0x8c0 / +0x8c8 */
     Sprite *sprite = element->sprites.begin[index];
     if (sprite) {
-      setBodyOwnerString(sprite, name, asFileName);                     /* 0x1402e2030 */
-      SpriteLoad_(sprite);                                              /* 0x1402dfef0 */
+      Sprite_SetAnimationName(sprite, name, asFileName);                     /* 0x1402e2030 */
+      Sprite_Load(sprite);                                              /* 0x1402dfef0 */
       if (speed != 0.0) sprite->animationSpeed = speed;
       return sprite;
     }
@@ -170,7 +170,7 @@ animation (`+0x78`); position (`+0x58` / `+0x5c`), scale (`+0x68` / `+0x6c`), ro
 are untouched. That is why a swap between two arts of the same rect and hotspot cannot move anything:
 **the pressed look is a property of the art pair, not of anything drawn on top.**
 
-`MAPMODE_FLEET` carries four sprites, all appended by `SetBackground_` with `insertIndex = -1`:
+`MAPMODE_FLEET` carries four sprites, all appended by `Body_AddSprite` with `insertIndex = -1`:
 
 | sprite | call site | art | position |
 |---|---|---|---|
@@ -181,7 +181,7 @@ are untouched. That is why a swap between two arts of the same rect and hotspot 
 
 `0x14036db50` (`fleet_panel_04`) has exactly one xref in the program (`0x1401e31f2`), so nothing else
 re-points that sprite. A mod does not have to hardcode index 3: walk `Body.sprites` and match
-`Sprite.animationName`, the three fields `SpriteLoad_` itself reads.
+`Sprite.animationName`, the three fields `Sprite_Load` itself reads.
 
 So a button painted into `fleet_panel_04` gets its pressed look the same way the game gives one to
 its own buttons — by pointing the sprite at a **pressed variant of the art** and putting the previous
@@ -208,7 +208,7 @@ outside the button's inner panel. `hf-ccu` v0.3.31 / v0.3.32 did exactly this:
   break and accepted the block only when the next non-space byte is the opening brace. A parser that
   reads a `.res` file has to tolerate CRLF.
 
-**Language.** `initializeFleetMapGui_` appends `_eng` to the sprite names when `coreLanguage == 2`
+**Language.** `GUI_initializeFleetMapGui` appends `_eng` to the sprite names when `coreLanguage == 2`
 (`0x1401e3225`), and `fleet_panel_04_eng` is `Media/Tex/Mapmode6.res` rect 3152,3431,461x660. A
 button painted into the `Mapmode2` art therefore does not exist in the English variant at all, and a
 swap has to match the exact name `fleet_panel_04`. A button with its own art set has no such
@@ -217,7 +217,7 @@ constraint.
 ### What does not work, and why
 
 * **A `Distortion` state mesh laid out from a faked body.** `Media_FindByNameAndApply`
-  (`0x140170270`) is `CopyNameIntoMedia_(media, 0xb, name)` followed by the found object's vtable
+  (`0x140170270`) is `CopyNameIntoMedia?(media, 0xb, name)` followed by the found object's vtable
   `+8`; the function itself decompiles as `void`, and what that virtual returns for a `Distortion`
   was never established. A pointer obtained that way and written to body `+0xb78` is not known to be
   a `TextGrid`, and `TextGrid_LayoutProjected` then lays out whatever it is — in `hf-ccu` it produced
@@ -244,7 +244,7 @@ of one sheet in `Media/Tex_Extra`.
 If the mesh is used instead, these are the constraints — and the first one is a trap:
 
 * **Resolving the mesh.** `Media_FindByNameAndApply` (`0x140170270`) is *not* a resolver that hands
-  back the built `TextGrid`: it is `CopyNameIntoMedia_(media, 0xb, name)` plus the found object's
+  back the built `TextGrid`: it is `CopyNameIntoMedia?(media, 0xb, name)` plus the found object's
   vtable `+8`, it decompiles as `void`, and what that virtual returns for a `Distortion` was never
   established. `Gui_ResolveMediaName` (`0x14016bc70`) is the function that stores a handle at
   `+0xb78`; anything else written there is unverified.
@@ -353,11 +353,11 @@ Gui_ResolveMediaName(element, name)                     0x14016bc70
     on a mismatch: handle = Media_FindByNameAndApply(Media_res, name); element->mediaHandle (+0xb78) = handle
 
 Media_FindByNameAndApply(media, name)                   0x140170270
-    record = CopyNameIntoMedia_(media, 0xb, name)        0x140178950   (bucket 0xb, name compare at record +0x8)
+    record = CopyNameIntoMedia?(media, 0xb, name)        0x140178950   (bucket 0xb, name compare at record +0x8)
     if (record) return record->vtable[+8](record, media) ; the "create object" slot
 ```
 
-`CopyNameIntoMedia_` returns the resource **descriptor**; slot `+8` of that descriptor's vtable
+`CopyNameIntoMedia?` returns the resource **descriptor**; slot `+8` of that descriptor's vtable
 creates and returns the live object. For a `Distortion` block the descriptor's vtable is
 `0x140366d00` (set in `TextGrid_ParseResourceBlock` `0x1401794b0`, which allocates the 0x158-byte
 descriptor and parses `rect` into `+0x120..+0x13c` and `mesh` into `+0x140` / `+0x144`), and slot
@@ -392,7 +392,7 @@ The state functions, in the order the game reaches them:
    `Gui_DeactivateElement` clears `+0xc7d` and resolves `backname`. Both also walk the child
    vector `+0xc80..+0xc88` and switch the flagged children.
 4. **Reset.** `resetGuiStrings` `0x14015cc30` clears `mediaHandle` and empties all four names;
-   it runs after `SetBackground_` when an element is built.
+   it runs after `Body_AddSprite` when an element is built.
 
 ## What draws it
 
@@ -449,11 +449,11 @@ fontScale)`, so `R8`/`R9` carry the position and the two floats after them the s
 
 **So the pressed look of a ship card is the `gui_std_click` mesh over a 75 x 50 rectangle**, not
 anything drawn over the whole 96x85 plate. `button_03_on` is part of the card's *base* art — it is
-created with `SetBackground_` alongside the plate and only re-applied on a click by
-`handleRadioPanelSounds_` (`0x140159095`) and `Gui_ApplyMissionShipMapMode` (`0x1401bc500`) — so
+created with `Body_AddSprite` alongside the plate and only re-applied on a click by
+`handleRadioPanelSounds?` (`0x140159095`) and `Gui_ApplyMissionShipMapMode` (`0x1401bc500`) — so
 drawing it on top of a plate as a "pressed" state reads as a second frame inside the plate's own.
 
-`SetBackground_` (`0x14001be50`) is `(gui, markerId, name, scale, isFile, insertIndex)`: it stores
+`Body_AddSprite` (`0x14001be50`) is `(gui, markerId, name, scale, isFile, insertIndex)`: it stores
 the second argument in the new sprite's `+0x114` and appends (or inserts at `insertIndex`) into the
 vector at `+0x8c0`. `+0x114` is a sort key (`Sort_IntrosortBy114` `0x140129a10`, used by
 `Gui_SetShipPreviewDesign`) and a HUD-marker id (`Hud_RegisterMarkerForBody` `0x14011c7f3`); it does
@@ -462,7 +462,7 @@ not gate drawing, so both canvas sprites are drawn from creation.
 ## What a map-panel button does when it is clicked
 
 The technique is a **sprite swap through `Gui_SetSpriteAnimation`** (`0x140052a10`, called
-`genericPressButton` from `!ClickFunc`), and the art has to come from the button's own family.
+`genericPressButton` from `GUI_ClickFunc`), and the art has to come from the button's own family.
 
 **The mission panel's ship card**, which is the family `detachment_button` belongs to:
 
@@ -492,25 +492,25 @@ if (canvas) Gui_SetSpriteAnimation(canvas, "button_03_check", spriteIndex, 0, 0.
 ```
 
 `button_03_on` and `button_03_check` share their rect and hotspot, so the swap changes only the
-interior. `handleRadioPanelSounds_` (`0x140159095`) points the same sprite at `button_03_on`
+interior. `handleRadioPanelSounds?` (`0x140159095`) points the same sprite at `button_03_on`
 instead, which is the same art it already had.
 
 **The map panel's smaller buttons** use the `button_std` family — `button_std` (Static2 4018,870),
 `button_std_check` (4018,928) and `button_std_on` (4018,986), all 54x54 with hotspot 27,27. The
 `button_02` family is 80x54 like `button_03` (`button_02_check` Static1 4011,3650,
-`button_02_on` 4011,3708) but with a filled panel. `!ClickFunc`'s `MAPMODE_INTERCOM` branch
+`button_02_on` 4011,3708) but with a filled panel. `GUI_ClickFunc`'s `MAPMODE_INTERCOM` branch
 (`0x140134d30`, cached decompile `hf_ml/analysis/clickfunc/clickfunc_1.163.c` lines 2920-2946) is:
 
 ```text
 genericPressButton(element, "button_std_check", 0, 0);
-playSFXSound_(0xb, "switch_press", GlobalNode_, 80.0);
+playSFXSound(0xb, "switch_press", GlobalNode_, 80.0);
 if (profile->enigmaKey9[1] == 0) {
     if (element->field_0xc00 == 0) { TarkhanGUIDispatchOperator(); element->field_0xc00 = 1; }
     else { free("TARKHAN_HELP"); element->field_0xc00 = 0; }
 }
 ```
 
-`MAPMODE_INTERCOM` is built in `initializeFleetMapGui?` at `0x1401e450e` with `backname = gui_std`
+`MAPMODE_INTERCOM` is built in `GUI_initializeFleetMapGui` at `0x1401e450e` with `backname = gui_std`
 and `backnameFocus = gui_std_focus` but **no `backnameUse`**, so the `gui_std_click` mesh is not
 what these buttons show when pressed either.
 

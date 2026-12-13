@@ -46,9 +46,9 @@ the air-group functions listed in [open-questions.md](../../open-questions.md): 
   * With the group's weapon total (`+0x2fc + +0x304`) above zero it scans the profile's MapCraft vector for an object on the **opposite side** (the product of the two `vtable+0x178` side values is `<= 0`),
     optionally restricted to its own target, and tests `CheckMapMotionEncounter` (the closest-approach test, `FUN_1400ec440` in 1.163). On a hit, and only if no engagement is pending (the global
     `loadAircraftMaps_`, our `DAT_143a11902`), it fills the side lists (A = the other object plus the group, plus every other MapCraft within `15.0` of either), and calls
-    `SetLevelSeriaToLoad_("CraftsVsCrafts.seria")`.
+    `Scene_RequestLevelLoad("CraftsVsCrafts.seria")`.
   * Otherwise it scans the Missile vector the same way and, on a hit that is not a missile aimed at this group, builds the side lists (group plus other crafts that also meet the same missile) and calls
-    `SetLevelSeriaToLoad_("CraftsVsMissile.seria")`. If that missile is the group's own target the group switches to returning.
+    `Scene_RequestLevelLoad("CraftsVsMissile.seria")`. If that missile is the group's own target the group switches to returning.
 * **So `CraftsVsCrafts`/`CraftsVsMissile` are loaded from here**, not from the fleet update; the fleet update starts `Missile.seria` and `Bombers.seria`. This answers the open question in `open-questions.md` about
   who sets up those two levels: it is the group update.
 
@@ -68,7 +68,7 @@ copies: *"The probabilities are 75% of intercept for missiles, 66% for aircraft.
 ## The fleet update (`UpdateStrategicFleet`, 1.151 `0x14010c3a0`, 1.163 `0x140111ff0`)
 Very large (2,072 decompiled lines in 1.151; the matcher scored 0.76 against `FUN_140111ff0`). Read by pattern (calls, strings, constants), not line by line. [code]
 
-* **Four level loads exist, split between two places.** The fleet update calls `SetLevelSeriaToLoad_` with `"Missile.seria"`, `"Bombers.seria"` and **`"Combat.seria"`** (fleet against fleet). The two craft levels
+* **Four level loads exist, split between two places.** The fleet update calls `Scene_RequestLevelLoad` with `"Missile.seria"`, `"Bombers.seria"` and **`"Combat.seria"`** (fleet against fleet). The two craft levels
   (`CraftsVsCrafts`, `CraftsVsMissile`) are started from `UpdateMapAircraftGroup` (previous section). The engagements section at the end lists `Missile`, `Bombers` and `Combat.seria` (fleet against fleet).
   Before each load the function fills the side lists (the same global vectors as in the engagements section at the end; in 1.151 `DAT_143944488`/`DAT_1439443c0`) and stores the bearing in a global (`DAT_147eed998`, the camera/approach angle).
 * **Missile launch hand-off confirms the cooldown field.** `if (field_0x508 == 0.0) initProfileMissiles_(fleet) else countdown`: in 1.151 the **missile** cooldown is `+0x508` and the consumer is
@@ -79,11 +79,11 @@ Very large (2,072 decompiled lines in 1.151; the matcher scored 0.76 against `FU
   `env_horn`, `env_ship_landing`. GUI element `MAPMODE_THRUST_SLIDER` is read twice. For the roadmap item "audio cue when aircraft intercept": the existing intercept cue is `radio_kill_06`
   on `MAPMODE_RADIO_HANDSET` (previous section), so reusing it for the aircraft-intercept level load in `UpdateMapAircraftGroup` is a one-line idea.
 * Other named calls visible in it (1.151 names): `traverseEscadraMissiles_` (x3), `somethingEvacPods` (x3), `rescueMinigame_`, `shipKill_`, `handleLootHazards`, `miscMapSomething2_`,
-  `CheckMapMotionEncounter` (x2), `CreateShell_`, `displayTextOnCreature_`, `validateFloatArray_`, `CreateTriggerVal` (x2, `"TUTORIAL"`).
+  `CheckMapMotionEncounter` (x2), `CreateShell`, `displayTextOnCreature_`, `validateFloatArray_`, `CreateTriggerVal` (x2, `"TUTORIAL"`).
 * logdot's only comments in it: `/* TUTORIAL */` and *"ship curr detached at 460. Maybe somecount at 461??"* (a Body field `shipCurrDetatched?` at `+0x458`/`+0x461`, 1.151 numbering).
 
 ## Live-test recipe
-* Breakpoints on the two `SetLevelSeriaToLoad_` calls inside `0x140117840` (search the function for the strings `CraftsVsCrafts.seria` at `0x140360478` and `CraftsVsMissile.seria` at `0x140360490`) show which engagement starts and the side lists A/B (`0x143a158e0`, `0x143a159c0`).
+* Breakpoints on the two `Scene_RequestLevelLoad` calls inside `0x140117840` (search the function for the strings `CraftsVsCrafts.seria` at `0x140360478` and `CraftsVsMissile.seria` at `0x140360490`) show which engagement starts and the side lists A/B (`0x143a158e0`, `0x143a159c0`).
 * Breakpoint inside `0x140111110` at the two `Random_Float` compares: read the roll against `0.75` (missiles) and `0.66` (aircraft).
 
 ## Engagements: map to battle [game unless marked]
@@ -92,7 +92,7 @@ Moved from the retired `systems.md` (2026-10-19).
 * Loader `FUN_14025afd0(level, bool, bool)` stores the name (global `DAT_1403c1390`), sets **`DAT_143a11902 = 1`** (an engagement is pending; blocks a second one in the same pass), then `FUN_1402db350`.
 * Four global vectors of smart-refs describe the sides: **A `0x143a158e0`** (ours), **B `0x143a159c0`** (the other side), C `0x143a158b0`, D `0x143a13de8`.
 * Observed: `Missile.seria` (a missile threatens our fleet): A=[Escadra], B=[Missile]. `Bombers.seria` (air raid): A=[**MapCraft**, one object carrying the planes], B=[Escadra].
-  `CraftsVsMissile.seria` / `CraftsVsCrafts.seria` are started from the map aircraft group update `FUN_140117840` (two `SetLevelSeriaToLoad_` calls, side lists built from objects within 15.0); `Combat.seria` (fleet against fleet) is started from the fleet update beside `Missile` and `Bombers` [code, [findings/map-air-groups.md](map-air-groups.md)]. None of the craft flows observed in game yet.
+  `CraftsVsMissile.seria` / `CraftsVsCrafts.seria` are started from the map aircraft group update `FUN_140117840` (two `Scene_RequestLevelLoad` calls, side lists built from objects within 15.0); `Combat.seria` (fleet against fleet) is started from the fleet update beside `Missile` and `Bombers` [code, [findings/map-air-groups.md](map-air-groups.md)]. None of the craft flows observed in game yet.
 * Trigger for `Missile.seria` (inside `FUN_140111ff0`): the first missile for which `FUN_1400ec440` is true and sides are opposed wins; the lists are cleared, **that one missile** goes into B,
   nearby friendly fleets into A, the loader is called. A volley of three therefore produced three fights in a row.
 * Scenarios are state machines inside the giant `FUN_1402ac970` (branch by `LVL_SCRIPT` name). `SCR_MISSILE` at `0x1402c4baf`; state byte-table `0x1402c7a00`, offsets `0x1402c79e4`.

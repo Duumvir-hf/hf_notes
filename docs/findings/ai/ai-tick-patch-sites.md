@@ -34,7 +34,7 @@ This retreat, not separation, is the likely reason the AI "consistently gives wa
 
 | Knob | Instruction (address, bytes) | Constant | Other users of the constant |
 |---|---|---|---|
-| stand-off = `0.35` x reach | `0x1400631a6` `f3 0f 59 1d 0e 15 2f 00` and `0x1400631ec` `f3 0f 59 1d c8 14 2f 00` (`MULSS XMM3,[rip+d]`; with / without a ship target) | `0.35f` at `0x1403546bc` | 6 (`SomethingWithLevelSerias` x4, `FUN_14012f120`, one more) |
+| stand-off = `0.35` x reach | `0x1400631a6` `f3 0f 59 1d 0e 15 2f 00` and `0x1400631ec` `f3 0f 59 1d c8 14 2f 00` (`MULSS XMM3,[rip+d]`; with / without a ship target) | `0.35f` at `0x1403546bc` | 6 (`Screen_UpdateLevelSeria` x4, `FUN_14012f120`, one more) |
 | stand-off cap 1000 | `0x14006320d` `f3 0f 10 35 2f f6 2e 00` (`MOVSS XMM6,[rip+d]`, then `MINSS XMM3,XMM6` at `0x14006321e`) | `1000.0f` at `0x140352844` | many (also the AP range threshold below) |
 | stand-off cap 660 (flag `+0xc74`) | `0x1400631fe` `f3 0f 5d 1d ce 33 2f 00` (`MINSS XMM3,[rip+d]`) | `660.0f` at `0x1403565d4` | not checked |
 | radial width 600 | `0x140064723` `f3 0f 5e 05 11 e1 2e 00` (`DIVSS XMM0,[rip+d]`; result clamped to +-1) | `600.0f` at `0x14035283c` | about 24 |
@@ -62,7 +62,7 @@ Answered 2026-10-20 (see section 4 and below): the launch counter `+0xc98` reset
 Extra pinned addresses: the cutoff's `JA` ends at `0x14007b033` (the guarded range is `0x14007b011`-`0x14007b039`); the pooled `1.0f` for the radial clamp is loaded at `0x14006471b`, just before the `600.0` divide at `0x140064723`.
 
 ## Arena bounds (hf_ai v0.3.0 read, 2026-10-18) [code, layout inferred]
-Four f32 at `0x1403c2bc0`: x max, y max, x min, y min. `AiShipTick` reads them at `0x140064673`; `SomethingWithLevelSerias` writes +-6000 at `0x1402c36b6`; the deploy code uses the same addresses. Shipworks arenas measure about x +-1400-1500 in telemetry. y points down; landed enemies sit at y +164..+404, fights reach y about -2000. The creature mode field is `+0xb48` (1 airborne combat, 3 landed, 0 takeoff), not `+0xd70` (role).
+Four f32 at `0x1403c2bc0`: x max, y max, x min, y min. `AiShipTick` reads them at `0x140064673`; `Screen_UpdateLevelSeria` writes +-6000 at `0x1402c36b6`; the deploy code uses the same addresses. Shipworks arenas measure about x +-1400-1500 in telemetry. y points down; landed enemies sit at y +164..+404, fights reach y about -2000. The creature mode field is `+0xb48` (1 airborne combat, 3 landed, 0 takeoff), not `+0xd70` (role).
 
 ## 5. When AI main guns fire (Ghidra read, 2026-10-18 evening; subagent, read-only) [code unless tagged]
 * `FireGuns` (`0x1400559e0`) takes ONE gun Body (RCX), not the creature; callers loop the gun lists themselves: group 0 = creature `+0x13a8..+0x13b0`, group 1 = `+0x13c0..+0x13c8`, stride 0x18, gun at `+8`. It checks gun `+0x2f4 == 0`, `+0x818 != 0`, stats `+0x820`, then `FireGun` (`0x140032e60`): fires only if gun `+0x860` (loaded) >= 1 and `+0x870 <= 0` and `+0x86c` (rate timer) == 0, then `+0x860 -= 1`, `+0x86c = 60/rpm`. A second call in the same frame returns early (no double fire).

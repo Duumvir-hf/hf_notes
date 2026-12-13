@@ -13,7 +13,7 @@ Related: [render pass](00-element-render-pass.md), [lighting](01-sprite-lighting
 
 Status: complete for the 17 assigned targets. Every function was verified with
 `get_function_by_address` on 2026-12-09 (entries and body sizes below are from that call).
-No bodies over `0x2000` bytes were decompiled; `initializeFleetMapGui?` was read from its
+No bodies over `0x2000` bytes were decompiled; `GUI_initializeFleetMapGui` was read from its
 prologue and call sites only. All claims are `[code]` unless tagged otherwise.
 
 ## Method
@@ -82,20 +82,20 @@ means register/stack reads seen in the callee body and reproduced at the listed 
 |---|---|---|---|---|---|---|
 | `0x14016a350` | `Body_ConfigureGuiShell` (0x26c) | `void(Body* body, char* name, float width, float height, float x, float y, char* id, char* link2, char* owner, char* routeSlot, char* errorText, int slotType)` | RCX=`body`; RDX=identifier→`+0xa40`; `XMM2`=x→`+0x128`; `XMM3`=y→`+0x12c`; `[rsp+0x20]`=width (f32)→`CreateShell` extentX; `[0x28]`=height (f32); `[0x30]`=text→`+0xca8` (NULL skips); `[0x38]`=background→`+0xab8`; `[0x40]`=focus→`+0xad8`; `[0x48]`=use→`+0xaf8`; `[0x50]`=font→`+0xd88`; `[0x58]`=fontScale (f32)→`+0xda8` | `0x1401cc39c`, `0x1401cc56c` (`Gui_BuildBuyAmmoPanel`); `0x1401e1c18` (`Map_RenderSky`); `0x1401dafb5` (`Title_BuildControlsPanel`); `0x140202f08` (`Gui_CreateStdChild`). Reads: `0x14016a38a`–`0x14016a4d9`, `0x14016a52a`–`0x14016a54b` | Count is right (12 slots) but the **four floats are permuted**: Ghidra's width/height are really x/y, Ghidra's x/y are really width/height; `slotType` is a **float** font scale, not int | Panel appears at `(width, height)` with size `(x, y)`; e.g. a 240×85 panel at (0,0) becomes a 0×0 panel at (240,85). From a Patchy hook the stack slots are also shifted (see below) |
 | `0x140202e30` | `Gui_CreateStdChild` (0x110) | `void(void* parent, char* name, float argXmm2, float argXmm3)` | RCX=parent; RDX=child name; `XMM2`=x; `XMM3`=y. No stack args | `0x1400b0159`, `0x1400b0178`, `0x1400b0197` (`mainDialogWithChoices`); internal init call `0x140202f08` | None. `argXmm2/argXmm3` are x/y. Adds a 5×5 child with `sprite_unset` / `gui_std` / `gui_std_focus` / `gui_std_click` / `flash_large_shadow` | Nothing if the 4 arguments are used. Any wrapper that adds a dummy argument shifts x/y |
-| `0x14001be50` | `SetBackground?` (0x10c) | `Body*(longlong, undefined4, undefined8, float, undefined1, int)` — `param_5` storage `<UNASSIGNED>`, `param_6` `Stack[0x30]` | RCX=`body`; EDX=`index`→sprite`+0x114`; R8=animation resource name; `XMM3`=float→sprite`+0xdc` via `0x1402e21b0`; `[rsp+0x20]`=byte `asFileName` (arg 3 of `setBodyOwnerString`); `[0x28]`=int insertion position, `-1` = append. Returns `Sprite*` in RAX | `0x14026a533` (`Part_ApplySideBackdrops`); `0x1400bd5dd` (`Body_ApplyEditorLogicCommands`); `0x1401c5cd6` (`Gui_ShowCursorTooltip`). Decompiled `Gui_BuildBuyAmmoPanel` call drops the two stack args entirely | The **bool at `[rsp+0x20]` has no storage** in the prototype. The decompiled call shape (`SetBackground_(gui,0,name,-1.0f)`) hides both stack args | With 5 arguments the int `insertAt` lands in slot 1 and is read as `asFileName`; slot 2 (real insertion index) is whatever the caller left there, so the sprite is inserted at an arbitrary index or the vector corrupts |
-| `0x140052070` | `Gui_DrawScaledShape` (0x33) | `undefined(Body* body, float width, float height, int sides)` | RCX=`body`; `XMM1`=width; `XMM2`=height; `R9D`=sides (`-1` = 4-sided/1/√2 octagon factor). Tail-jumps to `handleBodyMesh` with xDir=width·0.5, yDir=height·0.5 | `0x1401cc41b` (`Gui_BuildBuyAmmoPanel`, `R9D=EDI`, XMM1/XMM2 from sprite `+0x188/+0x18c` × 1/7); thunk `0x14016a100`–`0x14016a11c` (XMM1=`+0xd70`, XMM2=`+0xd74`, `R9D=-1`) | None | Nothing; 4 slots are correct |
+| `0x14001be50` | `Body_AddSprite` (0x10c) | `Sprite*(Body* this, int stage, char* animName, float animSpeed, bool asFileName, int insertIndex)` | RCX=`body`; EDX=`index`→sprite`+0x114`; R8=animation resource name; `XMM3`=float→sprite`+0xdc` via `0x1402e21b0`; `[rsp+0x20]`=byte `asFileName` (arg 3 of `Sprite_SetAnimationName`); `[0x28]`=int insertion position, `-1` = append. Returns `Sprite*` in RAX | `0x14026a533` (`Part_ApplySideBackdrops`); `0x1400bd5dd` (`Body_ApplyEditorLogicCommands`); `0x1401c5cd6` (`Gui_ShowCursorTooltip`). Decompiled `Gui_BuildBuyAmmoPanel` call drops the two stack args entirely | The current prototype stores `asFileName` and `insertIndex`; older notes saw them as `<UNASSIGNED>` / `Stack[0x30]`. The decompiled call shape (`Body_AddSprite(gui,0,name,-1.0f)`) still hides both stack args | With 5 arguments the int `insertAt` lands in slot 1 and is read as `asFileName`; slot 2 (real insertion index) is whatever the caller left there, so the sprite is inserted at an arbitrary index or the vector corrupts |
+| `0x140052070` | `Gui_DrawScaledShape` (0x33) | `undefined(Body* body, float width, float height, int sides)` | RCX=`body`; `XMM1`=width; `XMM2`=height; `R9D`=sides (`-1` = 4-sided/1/√2 octagon factor). Tail-jumps to `handleBodyMesh?` with xDir=width·0.5, yDir=height·0.5 | `0x1401cc41b` (`Gui_BuildBuyAmmoPanel`, `R9D=EDI`, XMM1/XMM2 from sprite `+0x188/+0x18c` × 1/7); thunk `0x14016a100`–`0x14016a11c` (XMM1=`+0xd70`, XMM2=`+0xd74`, `R9D=-1`) | None | Nothing; 4 slots are correct |
 | `0x14001c300` | `handleBodyMesh?` (0x198) | `undefined(void* body, undefined4 vertex_count, undefined4 xDir, undefined4 yDir)` — `XMM2/XMM3` typed as `undefined4` | RCX=`body`; EDX=vertexCount; `XMM2`=xDir (float); `XMM3`=yDir (float). Requires `body+0x1b8` mesh, xDir>0, yDir>0, count>0; fills ellipse points and calls vtable `+0x1f8` | `0x14005209f` (tail of `Gui_DrawScaledShape`); `0x14004ee7f` (`CreateShell`: EDX=4 or stack vertexCount, XMM2=0.5·extentX, XMM3=0.5·extentY); `0x1401c5f79` (`Body_SetBalloonAppearance`: EDX=4) | None in placement; only the two `float` parameter types are wrong | Nothing at ABI level; a caller that passes the floats in `XMM0/XMM1` (wrong position) instead of `XMM2/XMM3` builds a degenerate mesh and skips the vtable call |
-| `0x140052a10` | `Gui_SetSpriteAnimation` (0x68) | `undefined(GUI*, undefined4 XMM1, undefined4 R8D, undefined1 R9B, undefined4 <UNASSIGNED>)` | RCX=`GUI`; RDX=animation name (passed straight to `setBodyOwnerString` `0x1402e2030`); R8D=sprite index (0-based into the `+0x8c0` sprite vector); R9B=`asFileName`; `[rsp+0x20]`=float→sprite`+0xdc`, skipped when 0 | `0x1401bc587` (`Gui_ApplyMissionShipMapMode`: RDX=`"button_03_on"` @`0x1403645e8`, R8D=1, R9D=0, `[rsp+0x20]`=0.0); `0x14014f2f1` (`setupPropsSecondaryMapModes`: R8D=1, R9D=0, `[rsp+0x20]`=0.0) | **RDX is missing from the prototype**, and the `XMM1` float it invents does not exist | The animation name is read from whatever RDX holds; `setBodyOwnerString` then reads a garbage pointer. The float value is also interpreted from a slot the caller never set |
+| `0x140052a10` | `Gui_SetSpriteAnimation` (0x68) | `undefined(GUI*, undefined4 XMM1, undefined4 R8D, undefined1 R9B, undefined4 <UNASSIGNED>)` | RCX=`GUI`; RDX=animation name (passed straight to `Sprite_SetAnimationName` `0x1402e2030`); R8D=sprite index (0-based into the `+0x8c0` sprite vector); R9B=`asFileName`; `[rsp+0x20]`=float→sprite`+0xdc`, skipped when 0 | `0x1401bc587` (`Gui_ApplyMissionShipMapMode`: RDX=`"button_03_on"` @`0x1403645e8`, R8D=1, R9D=0, `[rsp+0x20]`=0.0); `0x14014f2f1` (`setupPropsSecondaryMapModes`: R8D=1, R9D=0, `[rsp+0x20]`=0.0) | **RDX is missing from the prototype**, and the `XMM1` float it invents does not exist | The animation name is read from whatever RDX holds; `Sprite_SetAnimationName` then reads a garbage pointer. The float value is also interpreted from a slot the caller never set |
 | `0x1401c5b40` | `Gui_ShowCursorTooltip` (0x3d8) | `undefined(EscadraName* textureName, EscadraName* backgroundName, EscadraName* tooltipText)` | RCX=cursor texture/animation name; RDX=tooltip background style name; R8=tooltip markup text. Three mutable `EscadraName*`; no stack args. Calls `String_Tidy` on all three at `0x1401c5ec4`–`0x1401c5ed9` | `0x1401ddaec` (`Gui_ShowRepairMerchantCity`), `0x1401eb874` (`Precombat_BuildCardLayout`); prologue `0x1401c5b76`–`0x1401c5b87`; tidy tail `0x1401c5ec4` | No hidden args, but the **arguments are consumed/destroyed**, not borrowed. Decompiled body creates the cursor body at stage `0x45` and wraps the text in `dinpro_25_bold` | Passing C strings or Rust buffers cast to `EscadraName*` makes `String_Tidy` read fake length/capacity and free a non-heap pointer - a crash, not a cosmetic bug |
-| `0x140172aa0` | `Gfx_QuadRenderEx` (0x3e) | `void(GfxQuad* quad, float x, float y, float rotation, float halfWidth, float halfHeight)` | RCX=`quad`; `XMM1`=x; `XMM2`=y; `XMM3`=rotation; `[rsp+0x20]`=scaleX/halfWidth; `[rsp+0x28]`=scaleY/halfHeight. Tail-submits through quad vtable `+0x2e0` | `0x14030ca5e` (`VideoTask_RenderMapScene`); `0x140166c9d` (`Gui_DrawAmmoPanel`: XMM1 computed, XMM2=XMM6, XMM3=XMM15, stack XMM9/XMM10) | None hidden in count; the two scales are **stack** arguments, not `XMM4/XMM5` | A 5-argument call leaves `halfHeight` to be read from caller `[rsp+0x28]`; quads render with a stale/uninitialised height |
+| `0x140172aa0` | `Gfx_QuadRenderEx` (0x3e) | `void(GfxQuad* quad, float x, float y, float rotation, float halfWidth, float halfHeight)` | RCX=`quad`; `XMM1`=x; `XMM2`=y; `XMM3`=rotation; `[rsp+0x20]`=scaleX/halfWidth; `[rsp+0x28]`=scaleY/halfHeight. Tail-submits through quad vtable `+0x2e0` | `0x14030ca5e` (`VideoTask_RenderMapScene`); `0x140166c9d` (`Gui_Draw`: XMM1 computed, XMM2=XMM6, XMM3=XMM15, stack XMM9/XMM10) | None hidden in count; the two scales are **stack** arguments, not `XMM4/XMM5` | A 5-argument call leaves `halfHeight` to be read from caller `[rsp+0x28]`; quads render with a stale/uninitialised height |
 | `0x140244b00` | `Gfx_DrawCircleClipped` (0x2d8) | `undefined(undefined ×9)` — every parameter is `<UNASSIGNED>` | RCX=`Vec2*` centre; `XMM1`=radius; R8D=ARGB colour (e.g. `0x55ffffff`); R9B=zoom-radius flag; `[rsp+0x20]`=byte; `[0x28]`=int (2/3); `[0x30]`=int (1/2); `[0x38]`=`Vec2*` clip bound A; `[0x40]`=`Vec2*` clip bound B | `0x14010b410` (`displayLables`: R8D=`0x55ffffff`, R9D=0, stack `0/3/1/&A/&B`); `0x140249e3b` (`Hud_DrawTargetDistanceLabel`: R8D=EBX, R9D=0, stack `0/3/2/&A/&B`) | **Everything**: Ghidra gives no storage, so a call built from the prototype puts all arguments in the wrong registers | Colour/flag read from unset registers; the clip pointers come from caller stack, so the circle is clipped against garbage and may disappear |
-| `0x1402e30e0` | `playSFXSound?` (0x49c) | `float(int channel, char* soundName, void* owner, float volume, float pitch, float* fadeVolume, float* pitchScale, char, int falloffBand, char, char persistent, float pan, char)` | ECX=channel; RDX=name; R8=owner; `XMM3`=volume; `[rsp+0x20]`=pitch; `[0x28]`=fadeVolume; `[0x30]`=pitchScale; `[0x38]`=byte; `[0x40]`=int falloff; `[0x48]`=byte; `[0x50]`=byte persistent; `[0x58]`=float pan; `[0x60]`=byte | `0x14004afcf` (`PlayMorseSound`); `0x140052e71` (`Body_InitializeCannonShell`); reads `0x1402e315a`–`0x1402e3548` | Prototype is structurally complete. But **volume is `XMM3`** (it is argument 4), every other float is on the stack, and the last two slots are not set by every caller | A declaration putting `volume` in `XMM0` (wrong position) makes the function read XMM3 from a caller scratch value; pitch/pan/fade are then read from stack slots the caller never wrote |
-| `0x1401cbb30` | `Gui_BuildAmmoPurchasePanel` (0x765) | `undefined Gui_BuildAmmoPurchasePanel(void)` — **no parameters** | RCX=parent GUI/body; RDX=`Vec2*` screen position in pixels. Two args, no stack | `0x1401fbb9f` (`supplyRoom`: RCX=`RDI`, RDX=`&{800.0,650.0}`); decompile confirms `(longlong *parent, float *pos)`, position divided by 7 | **Both arguments**; Ghidra says `void` | RCX/RDX are whatever the caller had live: wrong parent (or null) and a garbage position pointer. Usually a crash inside `GUI::GUI_2` / `attach`, or an orphan panel |
+| `0x1402e30e0` | `playSFXSound` (0x49c) | `float(int channel, char* soundName, Node* owner, float volume, float pitch, float* fadeVolume, float* pitchScale, bool loop, int falloffBand, bool, bool persistent, float pan, bool freeOnLevelLoad)` | ECX=channel; RDX=name; R8=owner; `XMM3`=volume; `[rsp+0x20]`=pitch; `[0x28]`=fadeVolume; `[0x30]`=pitchScale; `[0x38]`=byte; `[0x40]`=int falloff; `[0x48]`=byte; `[0x50]`=byte persistent; `[0x58]`=float pan; `[0x60]`=byte | `0x14004afcf` (`PlayMorseSound`); `0x140052e71` (`Body_InitializeCannonShell`); reads `0x1402e315a`–`0x1402e3548` | Prototype is structurally complete. But **volume is `XMM3`** (it is argument 4), every other float is on the stack, and the last two slots are not set by every caller | A declaration putting `volume` in `XMM0` (wrong position) makes the function read XMM3 from a caller scratch value; pitch/pan/fade are then read from stack slots the caller never wrote |
+| `0x1401cbb30` | `Gui_BuildAmmoPurchasePanel` (0x765) | `undefined Gui_BuildAmmoPurchasePanel(void)` — **no parameters** | RCX=parent GUI/body; RDX=`Vec2*` screen position in pixels. Two args, no stack | `0x1401fbb9f` (`supplyRoom`: RCX=`RDI`, RDX=`&{800.0,650.0}`); decompile confirms `(longlong *parent, float *pos)`, position divided by 7 | **Both arguments**; Ghidra says `void` | RCX/RDX are whatever the caller had live: wrong parent (or null) and a garbage position pointer. Usually a crash inside `GUI::GUI_DefaultConstructor` / `attach`, or an orphan panel |
 | `0x1401cc2a0` | `Gui_BuildBuyAmmoPanel` (0xa2c) | `void(char* context, char* background, Vec2* screenPosition, void* parentGui, float scale, Vec2* textAnchor, int stageIncrement)` | RCX=context/ammo name; RDX=background sprite; R8=`Vec2*` screenPosition (px); R9=parent GUI; `[rsp+0x20]`=float scale; `[0x28]`=`Vec2*` textAnchor; `[0x30]`=int stageIncrement | `0x1401f9cf5` (`supplyRoom`: `[0x20]`=XMM6, `[0x28]`=`&[rsp+0x68]`, `[0x30]`=R14D, R9=RDI, R8=`&[rsp+0x60]`); 16 more supplyRoom sites `0x1401f9d58`–`0x1401fa402`; decompile parameter list agrees | None hidden; the three stack args are correct. Risk is only that a re-declaration stops after the 4 register args | Scale becomes 1.0 or garbage, text anchor a stale pointer, stage increment garbage; row text lands somewhere else and the panel stage is wrong |
-| `0x1401d1740` | `Gui_BuildAmmoPurchaseWindow` (0x1db5) | `void(char* ammoName)` — **one parameter** | RCX=`char*` ammo name; `XMM1`=float x; `XMM2`=float y. Three args, no stack reads found | `0x140137119` (`!ClickFunc`: RCX=`EscadraName_GetBuffer` result, `XMM1=0.0`, `XMM2=0.0`); prologue `0x1401d17a3`–`0x1401d17ae` saves XMM11=XMM2, XMM8=XMM1 | **The two floats** | An anchor of `(XMM1,XMM2)` read from caller scratch: the purchase window is offset by an arbitrary amount, or the name is fine but the panel is off-screen |
-| `0x140166420` | `Gui_DrawAmmoPanel` (0xedf) | `void(Body* body, float value)` | RCX=`body`; `XMM1`=value. Two args, no stack | `0x14016640c` (`Gauge_Draw` tail `JMP`, RCX=RDI, XMM1=XMM9); vtable data refs `0x14007f9f8`, `0x140361110`, … | None | Nothing |
-| `0x1402743b0` | `setMissionBackground?` (0x1437) | `undefined setMissionBackground?(void)` | No incoming argument is read before being overwritten in the prologue (`0x1402743b0`–`0x14027442f`); all 10 code call sites set no argument registers | `0x1401b350f` (`ramConsequences?`), `0x1401e4a01` (`initializeFleetMapGui?`), `0x140201d68`, `0x140252044`, … | None observed; **body not exhaustively scanned** | Unknown only if a deep path reads a register saved before a call (not seen) |
-| `0x1401e2300` | `initializeFleetMapGui?` (0x2785) | `undefined initializeFleetMapGui?(void)` | No incoming argument read; prologue `0x1401e2300`–`0x1401e235b` only saves RBX/RSI/RDI and frames `RBP`; callers set nothing | `0x1400af701` (`mainDialogWithChoices`), `0x1402b3d6a`; 0x2785 body **not decompiled** | None observed | Unknown only in unscanned paths |
+| `0x1401d1740` | `Gui_BuildAmmoPurchaseWindow` (0x1db5) | `void(char* ammoName)` — **one parameter** | RCX=`char*` ammo name; `XMM1`=float x; `XMM2`=float y. Three args, no stack reads found | `0x140137119` (`GUI_ClickFunc`: RCX=`EscadraName_GetBuffer` result, `XMM1=0.0`, `XMM2=0.0`); prologue `0x1401d17a3`–`0x1401d17ae` saves XMM11=XMM2, XMM8=XMM1 | **The two floats** | An anchor of `(XMM1,XMM2)` read from caller scratch: the purchase window is offset by an arbitrary amount, or the name is fine but the panel is off-screen |
+| `0x140166420` | `Gui_Draw` (0xedf) | `void(GUI* body, float value)` | RCX=`body`; `XMM1`=value. Two args, no stack | `0x14016640c` (`Gauge_Draw` tail `JMP`, RCX=RDI, XMM1=XMM9); vtable data refs `0x14007f9f8`, `0x140361110`, … | None | Nothing |
+| `0x1402743b0` | `setMissionBackground?` (0x1437) | `undefined setMissionBackground?(void)` | No incoming argument is read before being overwritten in the prologue (`0x1402743b0`–`0x14027442f`); all 10 code call sites set no argument registers | `0x1401b350f` (`ramConsequences?`), `0x1401e4a01` (`GUI_initializeFleetMapGui`), `0x140201d68`, `0x140252044`, … | None observed; **body not exhaustively scanned** | Unknown only if a deep path reads a register saved before a call (not seen) |
+| `0x1401e2300` | `GUI_initializeFleetMapGui` (0x2785) | `undefined GUI_initializeFleetMapGui(void)` | No incoming argument read; prologue `0x1401e2300`–`0x1401e235b` only saves RBX/RSI/RDI and frames `RBP`; callers set nothing | `0x1400af701` (`mainDialogWithChoices`), `0x1402b3d6a`; 0x2785 body **not decompiled** | None observed | Unknown only in unscanned paths |
 | `0x1401bc500` | `Gui_ApplyMissionShipMapMode` (0xff) | `undefined Gui_ApplyMissionShipMapMode(void)` | No arguments; full body `0x1401bc500`–`0x1401bc5ff` read. Finds `"MAPMODE_MISSION_SHIP"` elements (`0x14035b440`), sets the first sprite's `+0x114=1`, calls `Gui_SetSpriteAnimation(*(GUI**)(element+0xbd8), "button_03_on", 1, 0, 0.0)` at `0x1401bc587`, then `element+0xc7d=0` | `0x1401bc587` target call; string `0x14035b440` = `MAPMODE_MISSION_SHIP` | None | Nothing |
 
 ## How to call
@@ -194,7 +194,7 @@ the body):
 | `+0xca8` | text, only when the pointer is non-NULL | `0x14016a4ef` |
 | `+0x128` / `+0x12c` | x / y through `CreateShell` (`0x14004edf9`/`0x14004ee01`) | `0x14016a54b` |
 
-### `SetBackground_` (`0x14001be50`) - 6 arguments
+### `Body_AddSprite` (`0x14001be50`) - 6 arguments
 
 ```asm
 ; RCX = Body*
@@ -202,7 +202,7 @@ the body):
 ; R8  = animation resource name
 ; XMM3 = float stored to sprite+0xdc through Hud_MarkerSetTextFields 0x1402e21b0
 ;        (native callers pass -1.0f, 0xbf800000; 0 is skipped by the sprite path)
-mov   byte ptr [rsp+0x20], 0     ; asFileName (bool) -> setBodyOwnerString arg 3
+mov   byte ptr [rsp+0x20], 0     ; asFileName (bool) -> Sprite_SetAnimationName arg 3
 mov   dword ptr [rsp+0x28], -1   ; insertion position; -1 appends
 call  0x14001be50                ; returns Sprite* in RAX
 ```
@@ -251,8 +251,8 @@ Two scales are **stack** arguments. `0.0` in Y is used by native box code to mea
   stageIncrement)` - 7 args, last three on the stack. `scale` is the depth/`Body.z`
   (`1.8` shells, `1.4` rockets in the native shelf), `stageIncrement` is added to the
   parent's stage at the end.
-* `Gui_BuildAmmoPurchaseWindow(name, x, y)` - 3 args; `ClickFunc` calls it with zeros.
-* `Gui_DrawAmmoPanel(body, value)` - 2 args, a draw virtual; `value` is the gauge fill.
+* `Gui_BuildAmmoPurchaseWindow(name, x, y)` - 3 args; `GUI_ClickFunc` calls it with zeros.
+* `Gui_Draw(body, value)` - 2 args, a draw virtual; `value` is the gauge fill.
 
 ### `Gfx_DrawCircleClipped` (`0x140244b00`) - 9 arguments
 
@@ -286,25 +286,25 @@ to map overlays.
 3. **`Gui_BuildAmmoPurchasePanel` `0x1401cbb30`** - Ghidra says `void(void)`. A mod that
    trusts it calls with a live RCX/RDX and either crashes in the GUI constructor or builds
    an orphan panel at a garbage position.
-4. **`SetBackground_` `0x14001be50`** - the `bool asFileName` stack slot is easy to drop;
+4. **`Body_AddSprite` `0x14001be50`** - the `bool asFileName` stack slot is easy to drop;
    the insertion index then comes from uninitialised stack and can corrupt the sprite
    vector at `+0x8c0`. Also note the decompiled call shape omits both stack args.
 5. **`Gui_SetSpriteAnimation` `0x140052a10`** - Ghidra hides the name pointer in RDX and
    invents an `XMM1` float. Map-mode code uses it (`button_03_on`, index 1) to swap
    animations; a wrong declaration gives a garbage resource pointer to
-   `setBodyOwnerString` and can blank or crash the element.
+   `Sprite_SetAnimationName` and can blank or crash the element.
 6. **`Gfx_DrawCircleClipped` `0x140244b00`** - no parameter storage at all in Ghidra.
    Used by map labels and target-distance readouts; wrong colour/flag/clip pointers make
    the circle vanish or draw unclipped across the map.
 7. **`Gui_BuildBuyAmmoPanel` `0x1401cc2a0`** - prototype is correct, but it is the easiest
    place to forget the last three stack arguments when copying the 4-register prefix. The
    panel then uses the wrong scale, anchor and stage.
-8. **`playSFXSound_` `0x1402e30e0`** - `volume` is argument 4 (`XMM3`); pitch, fade,
+8. **`playSFXSound` `0x1402e30e0`** - `volume` is argument 4 (`XMM3`); pitch, fade,
    pitch-scale, falloff, pan are stack args. A wrong declaration produces silent or
    full-volume UI sounds, and the last two slots are not set by every native caller, so
    treat them as optional-zero.
 9. **`Gui_BuildAmmoPurchaseWindow` `0x1401d1740`** - Ghidra shows one argument; the two
-   anchor floats default to whatever is in `XMM1/XMM2`. Called from `ClickFunc` with zeros,
+   anchor floats default to whatever is in `XMM1/XMM2`. Called from `GUI_ClickFunc` with zeros,
    so a mod calling it from its own click handler with dirty XMM registers moves the window.
 10. **`Gui_ShowCursorTooltip` `0x1401c5b40`** - not an argument-count bug but an ownership
     bug: the three `EscadraName*` are tidied/freed at `0x1401c5ec4`. Passing borrowed
@@ -320,19 +320,19 @@ Confirmed `[code]`:
 * `Gui_BuildAmmoPurchasePanel` takes `(parent, Vec2* pos)`; Ghidra's `void` signature is
   wrong. Position is in pixels and divided by 7.
 * `Gui_BuildAmmoPurchaseWindow` reads `XMM1`/`XMM2`; `Gui_SetSpriteAnimation` reads RDX as
-  the animation name; `SetBackground_` has a bool at `[rsp+0x20]` and an index at
+  the animation name; `Body_AddSprite` has a bool at `[rsp+0x20]` and an index at
   `[rsp+0x28]`.
 * `Gfx_QuadRenderEx` takes `scaleX`/`scaleY` on the stack; `Gfx_DrawCircleClipped` has nine
   slots with no Ghidra storage.
 * `Gui_ShowCursorTooltip` tidies (destroys) its three string arguments.
-* `Gui_ApplyMissionShipMapMode` and `initializeFleetMapGui?` take no arguments; the former
+* `Gui_ApplyMissionShipMapMode` and `GUI_initializeFleetMapGui` take no arguments; the former
   operates on `MAPMODE_MISSION_SHIP` elements and sets `button_03_on` on sprite index 1.
 
 Uncertain / not read:
 
 * `setMissionBackground?` (`0x1402743b0`, 0x1437) - prologue and callers show no arguments,
   but the body was not exhaustively scanned.
-* `initializeFleetMapGui?` (`0x1401e2300`, 0x2785) - body not decompiled or fully
+* `GUI_initializeFleetMapGui` (`0x1401e2300`, 0x2785) - body not decompiled or fully
   disassembled; only the prologue proves no early argument read.
 * `Gui_BuildAmmoPurchaseWindow`'s two floats are assumed to be an anchor (called with 0,0);
   their use deeper in the 0x1db5 body was not traced.
@@ -350,7 +350,7 @@ Recorded only; nothing was applied.
 |---|---|---|---|
 | `0x14016a350` | `Body_ConfigureGuiShell` | fix the parameter list to `(body, identifier, x, y, width, height, text, background, focusBackground, useBackground, font, fontScale)`; `slotType` is a float | `0x14016a38a`–`0x14016a4d9`, `0x14016a52a`–`0x14016a54b`; four call sites |
 | `0x140052a10` | `Gui_SetSpriteAnimation` | `(GUI*, char* animationName, int spriteIndex, bool asFileName, float value)` | body `0x140052a2a`–`0x140052a68`; sites `0x1401bc587`, `0x14014f2f1` |
-| `0x14001be50` | `SetBackground?` | `Body_AddBackgroundSprite` returning `Sprite*`, with the bool and insert position | body `0x14001bea0`–`0x14001bf49`; `setBodyOwnerString` at `0x1402e2030` |
+| `0x14001be50` | `Body_AddSprite` | already named in the current program (was `SetBackground?`); keep the bool and insert position in the prototype | body `0x14001bea0`–`0x14001bf49`; `Sprite_SetAnimationName` at `0x1402e2030` |
 | `0x14001c300` | `handleBodyMesh?` | `Body_BuildEllipseMesh`; type `XMM2/XMM3` as `float` | `0x14005209f`, `0x14004ee7f` |
 | `0x1401cbb30` | `Gui_BuildAmmoPurchasePanel` | add `(longlong* parent, float* screenPositionPx)` | `0x1401fbb9f`; decompile |
 | `0x1401d1740` | `Gui_BuildAmmoPurchaseWindow` | add `(char* ammoName, float x, float y)` | `0x140137119`; prologue `0x1401d17a3` |
@@ -365,17 +365,17 @@ Recorded only; nothing was applied.
 
 * Does `setMissionBackground?` read any argument in a cold path? The 0x1437 body was not
   fully scanned.
-* Does `initializeFleetMapGui?` (0x2785) have any hidden register argument in a branch the
+* Does `GUI_initializeFleetMapGui` (0x2785) have any hidden register argument in a branch the
   prologue does not touch? Not read.
 * What exactly do `Gui_BuildAmmoPurchaseWindow`'s two floats control (anchor, scale, or
   offset) and are they inherited from the clicked item's position?
 * Should `Gfx_DrawCircleClipped`'s two int slots be named as segment count and step? Only
   two call sites were read.
-* Are `playSFXSound?`'s `pan` and final byte truly optional, or do the native callers rely
+* Are `playSFXSound`'s `pan` and final byte truly optional, or do the native callers rely
   on zeroed stack slots from their own frames?
 * Does the strategic-map render pass call any of these through a *different* function
   pointer signature than the direct call sites (vtable slot reuse), which would change the
-  argument count again? Only `Gui_DrawAmmoPanel` and the initializer were seen through
+  argument count again? Only `Gui_Draw` and the initializer were seen through
   vtables here.
 
 ## `CopyString` requires an explicit count

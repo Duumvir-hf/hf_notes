@@ -8,6 +8,8 @@ bounded instruction scans. Nothing here is **[game]**-confirmed unless a line sa
 labels and plates listed in
 [the 2026-12-07 change log](../docs/ghidra/2026-12-07/ghidra-changes-2026-12-07.md) were
 applied afterwards with the user's approval; every finding on this page was read-only.
+Function names were re-checked against the live program on 2026-12-13: see
+[the 2026-12-13 name log](../docs/ghidra/2026-12-13/ghidra-changes-2026-12-13.md).
 
 Three questions are answered here:
 
@@ -86,7 +88,7 @@ Elements not in this list — including every control a mod adds — are never s
 
 ### The `+0x488` / `+0x48c` base position
 
-`initializeFleetMapGui_` (`0x1401e2300`) primes it right after creating a panel, with
+`GUI_initializeFleetMapGui` (`0x1401e2300`, formerly `initializeFleetMapGui?`) primes it right after creating a panel, with
 one 8-byte copy of the element's `positionX`/`positionY` pair:
 
 ```c
@@ -108,17 +110,23 @@ seam-drawn sprite follow a panel, read the panel's live position (`+0x128`) or i
 
 ## 2. The knob and its shadow
 
-`initializeFleetMapGui_` stacks `radio_switch_01_sh` under `radio_switch_01` for
+`GUI_initializeFleetMapGui` stacks `radio_switch_01_sh` under `radio_switch_01` for
 `MAPMODE_FUEL_HANDLE` (`0x1401e4738`) and `MAPMODE_MISSILE_TYPE_SELECT` (`0x1401e485b`),
-and `Gui_CreateRadarBackground` (`0x1401edad2`) and `handleIRST_` (`0x1401dbcfa`) do the
-same. The recipe is exactly:
+and `Gui_CreateRadarBackground` (`0x1401ed460`; the `0x1401edad2` address is a call site
+inside it) and `handleIRST?` (`0x1401db7c0`; `0x1401dbcfa` is a call site) do the same.
+The recipe is exactly:
 
 ```c
-sprite = SetBackground_(gui, 0, "radio_switch_01_sh");
+sprite = Body_AddSprite(gui, 0, "radio_switch_01_sh");
 sprite->position.x  /* +0x58 */ += 5.0;
 sprite->position.y  /* +0x5c */ += 10.0;
-SetBackground_(gui, 0, "radio_switch_01");
+Body_AddSprite(gui, 0, "radio_switch_01");
 ```
+
+Ghidra now names this helper `Body_AddSprite` (`0x14001be50`; older notes and CCU code
+may say `Body_AddSprite` / `Body_AddSprite`). The true signature is
+`Body_AddSprite(Body*, int stage, char* animName, float animSpeed, bool asFileName, int insertIndex)`,
+so the three-argument form above is the decompiler's shortened view, not a complete call.
 
 * `radio_switch_01_sh` is added **first**, so it is the lower sprite.
 * The offset is **+5 right, +10 down**, applied to the shadow only.
@@ -165,7 +173,7 @@ Checked, in order:
 
   So the only per-sprite modifiers are **alpha** (`opacity`) and the **`ambient`**
   scalar written to quad `+0x16c`. There is no tint, gain or lightness term.
-* **`initializeFleetMapGui_`** — sets `opacity` (`0.0` on `MAP_CHART`, `0.75` on
+* **`GUI_initializeFleetMapGui`** — sets `opacity` (`0.0` on `MAP_CHART`, `0.75` on
   `MAPMODE_SHADOW`, `1.0` on `MAPMODE_FLEET`) and the sprite **scale** pair `+0x68` /
   `+0x6c` (the middle `paper_01` tiles are multiplied by `8.0`; the corner and edge tiles
   get `±8.0` directly). Scale only, no colour.
@@ -279,7 +287,7 @@ body->scalable   = 0
 body->layer      = 0
 body->ambient    = 1.0
 body->helpIndex  = 1
-sprite = SetBackground_(body, 0, <cursor art name>, -1.0)   ; e.g. "cursor_main"
+sprite = Body_AddSprite(body, 0, <cursor art name>, -1.0)   ; e.g. "cursor_main"
 Level_m_world->vtable[+0x50](Level_m_world, body, 0, 0)
 SetLink(&DAT_1403c0d38, body)              ; the global cursor link
 ; then a "CURSOR_TEXT" child at stage 0 for the tooltip
@@ -301,7 +309,7 @@ into them and calls `Input_HandleMouseMove` (`0x140187260`) with the accumulated
 `Input_HandleMouseMove` moves the cursor body with `setXposYpos` and clamps it to
 `±DAT_14801fd10` / `±DAT_14801fd14`, so the body's own position `+0x128` (x) / `+0x12c` (y) is
 **centre-origin** in the virtual frame. Those two globals are
-`graphicsFrameWidth * 0.5` and `graphicsFrameHeight * 0.5`, written by `setupVideoTask?` at
+`graphicsFrameWidth * 0.5` and `graphicsFrameHeight * 0.5`, written by `VideoTask_Constructor` at
 `0x1402e7abc`; `Sprite_PrepareRenderQuad` adds them to convert to a top-left origin. A mod that
 wants the pointer in the same top-left-origin 1920x1080 space its sprites are drawn in therefore
 reads `cursor_body->position + half extents` — no window scaling needed.
@@ -402,54 +410,64 @@ release, not on press**, and the press is only visible through the latch byte. A
 arrives while a GUI element is active is routed to that element's vtable `+0x308` instead and
 never touches the latch.
 
-**How a native knob turns.** `Radio_HandlePanelClick` (`0x14012ee40`, GUI vtable slot `+0x2b0`)
-forwards to `variousRadioIRSTPanels_` (`0x140159440`), which handles the radio/IRST/map-mode
-knobs. For each of them it rotates **every sprite of the element** (the sprite vector at
-`+0x8c0` / `+0x8c8`) by adding to the sprite's rotation field **`+0x60`**:
+**How a native knob turns.** `GUI_HandleWheel` (`0x14012ee40`, GUI vtable slot `+0x2b0`;
+formerly `Radio_HandlePanelClick`) guards on the element being active and `wheelable`
+(`Body+0xa3b`), resets the frame counter and forwards to `GUI_WheelFunc`
+(`0x140159440`; formerly `variousRadioIRSTPanels?`). `GUI_WheelFunc` is a guid-dispatched
+wheel handler, not a panel builder: it switches on `RADIO_SCAN`, `RADIO_BEARING_SWITCH`,
+`RADIO_ENIGMA`, `MAPMODE_RADAR_BEARING`, `MAPMODE_IRST_BEARING`, `MAPMODE_FUEL_HANDLE` and
+`MAPMODE_MISSILE_TYPE_SELECT`. For each knob it rotates **every sprite of the element**
+(the sprite vector at `+0x8c0` / `+0x8c8`) by adding to the sprite's rotation field
+**`+0x60`**:
 
 ```text
 angle  = sprite->rotation /* +0x60 */ + delta * mouseWheel / divisor
 sprite->rotation = angle - round(angle / 2pi) * 2pi        ; wrapped to [-pi, pi]
 ```
 
-| element | divisor |
-|---|---|
-| `MAPMODE_FUEL_HANDLE` | 10 |
-| `MAPMODE_RADAR_BEARING` | 15 |
-| `RADIO_BEARING_SWITCH` | 20 |
-| `MAPMODE_IRST_BEARING` | 30 |
+| element | divisor | state written |
+|---|---|---|
+| `MAPMODE_FUEL_HANDLE` | 10 | `MAPMODE_MISSION_FUEL` value, `±5 * delta`, clamped 0..100, then `addShipsToSilentStrikeGRP?` |
+| `MAPMODE_RADAR_BEARING` | 15 | `PLAYER_ESCADRA_->radarSector` |
+| `RADIO_BEARING_SWITCH` | 20 | `RadioBearing_` (wrapped to ±π) |
+| `MAPMODE_IRST_BEARING` | 30 | `PLAYER_ESCADRA_->irstSector` |
+| `MAPMODE_MISSILE_TYPE_SELECT` | 5 | `selectMissileType` after two vtable `+0xb` calls |
+| `RADIO_SCAN` | 15 | `RADIO_1439220f8` signal strength (`powf(\|delta\|, mouseWheel*4)/100`, clamped) |
+| `RADIO_ENIGMA` | — | `guiI1` / `Profile.enigmaSet`, rebuilds the `NOTE_MINI_PNL` message |
 
+Every branch except `RADIO_SCAN` reads `param_3 * mouseWheel` for the rotation; `RADIO_SCAN`
+divides `param_3` directly (it uses `mouseWheel` only in its `powf` signal-strength curve).
 `mouseWheel` is the sensitivity global at `0x1403c0e0c` (1.0 by default). The fuel handle also
 clamps its value to 0..100 and writes it through the mission-fuel element's vtable, so a knob in
 this game is a *value* control: rotation is a side effect of the value, not the state itself.
 
-**Sound.** `playSFXSound_` (`0x1402e30e0`, `SX::play`) is
+**Sound.** `playSFXSound` (`0x1402e30e0`, `SX::play`; formerly `playSFXSound_` / `playSFXSound?`) is
 `(channel, name, owner, volume, pitch, fade, pitchScale, flag, falloff, flag, persistent, pan,
 flag) -> float`; it returns early when `DEBUG_SOUND` is clear and logs
 `ERR: SX::play failed to get effect = %s` for an unknown name, so a wrong name is safe. The
 vanilla GUI button press is
 
 ```text
-playSFXSound_(0xb, "switch_press", Level_m_world /* 0x147fc6f88 */, 80.0, 1.0, 0, 0, 0, 0, 0, 0, 0.0, 0)
+playSFXSound(0xb, "switch_press", Level_m_world /* 0x147fc6f88 */, 80.0, 1.0, 0, 0, 0, 0, 0, 0, 0.0, 0)
 ```
 
-used by `handleRadioPanelSounds_` (`0x140158ec0`), `playGUISFX_` (`0x140252660`) and `!ClickFunc`.
+used by `handleRadioPanelSounds?` (`0x140158ec0`), `playGUISFX?` (`0x140252660`) and `GUI_ClickFunc`.
 `Sound_UpdateMapInstruments` (`0x14013f4f0`) plays `"switch_metal"` at volume 10.0 for the map
 markers and the mission slider, and `"switch_on"` / `"switch_off"` are the toggle pair.
 `Radio_AdjustAndPlaySound` (`0x14022aa90`) builds indexed radio names (`name_01`, `name_02`, ...)
 instead.
 
-**The knob sound.** `variousRadioIRSTPanels?` (`0x140159440`) is the knob handler, and every branch
+**The knob sound.** `GUI_WheelFunc` (`0x140159440`) is the knob handler, and every branch
 of it ends in the same call with the pitch as the only difference:
 
-| knob | call site | pitch |
+| identifier | call site | pitch |
 |---|---|---|
-| radio signal / enigma | `0x14015a3f0` | 1.0 |
-| map-mode knobs (`MAPMODE_FUEL_HANDLE`, `MAPMODE_RADAR_BEARING`, `MAPMODE_MISSILE_TYPE_SELECT`, ...) | `0x14015a5b5` | 0.7 |
-| radio band | `0x14015ab00` | 1.2 |
+| `RADIO_ENIGMA` | `0x14015a3f0` | 1.0 |
+| `RADIO_BEARING_SWITCH` and the map-mode knobs (`MAPMODE_FUEL_HANDLE`, `MAPMODE_RADAR_BEARING`, `MAPMODE_IRST_BEARING`, `MAPMODE_MISSILE_TYPE_SELECT`) | common tail `0x14015a5b5` | 0.7 |
+| `RADIO_SCAN` | `0x14015ab00` | 1.2 |
 
 ```text
-playSFXSound_(0xb, "switch_on", Level_m_world, 15.0, pitch, 0, 0, 0, 0, 0, 0, 0.0, 0)
+playSFXSound(0xb, "switch_on", Level_m_world, 15.0, pitch, 0, 0, 0, 0, 0, 0, 0.0, 0)
 ```
 
 So a knob turn is `switch_on` at volume 15.0, once per input event — not `switch_metal`, which is
@@ -642,7 +660,7 @@ The M11 seam is **not** exclusive to the strategic map. `VideoTask_RenderMapScen
 the title, so a sprite drawn from M11 appears over them. The campaign-map flag
 `CAMPAIGN_MAP` (`0x147fc6fd0`) is not enough either: it is set there too.
 
-The reliable gate is the **strategic-map GUI itself**. `initializeFleetMapGui_`
+The reliable gate is the **strategic-map GUI itself**. `GUI_initializeFleetMapGui`
 (`0x1401e2300`) builds `MAP_CHART`, `MAPMODE_SHADOW`, `MAPMODE_WIRES`,
 `MAPMODE_INSTRUMENTS`, `MAPMODE_FLEET` and the rest in one pass, and none of them exist
 before the map screen is built. `hf-ccu` requires `MAPMODE_INSTRUMENTS` or `MAPMODE_FLEET` to

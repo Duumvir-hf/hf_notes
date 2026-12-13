@@ -209,7 +209,7 @@ decompiled.
 | `Editor_FitZoomToCreature` / `Editor_UndoZoom` | `0x1400c09e0` / `0x1400da830` | `(int 1)` / none | change the camera zoom for the duration of the body; row 6 always restores it, so a mod that skips the tail leaves the zoom fitted |
 | `Gfx_QuadPositionFromExtents` | `0x1401725c0` | `(GfxQuad* quad, f32 x, f32 y)` | used as the "draw sprite at" call in rows 3, 4, 5, 15; whether it submits or only positions+submits internally is **not read** |
 | `Sprite_LoadByNameAndSetFields` | `0x14021b0a0` | `(name, …)` → `GfxQuad*`; used to fill the cached bar/coin globals | allocates and caches; the cache is the `0x1439e8050`-family globals |
-| `loadMediaByName?` | `0x140170230` | `([0x143a119e8], name)` → quad | fills `DAT_1439e8050` (`coin_small_01`) |
+| `ResManager_GetAnimation` | `0x140170230` | `([0x143a119e8], name)` → quad | fills `DAT_1439e8050` (`coin_small_01`) |
 | `Font_SetupByName` | `0x1401a8710` | `(char* name, f32 scale in XMM1, int R8D, int R9D)` → font | sets the current font used by the following text calls — order matters inside a body |
 | `Text_DrawSingleLineFormat` | `0x14016f290` | `(font, int x in EDX, int y in R8D, u32 argb in R9D, int mode=2, char* text on stack)` | immediate draw; mode 2 in every call read |
 | `Text_DrawRotatedLabel` | `0x14016eb40` | `(font, x XMM1, y XMM2, argb R9D, …4 stack slots incl. the text pointer)` | immediate draw |

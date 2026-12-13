@@ -14,7 +14,7 @@ A full-binary byte-pattern search for `MOV dword ptr [reg + 0x3c4], 0x78` (`c4 0
 
 When `FireShell` runs `case 0x46` (`0x1400322b0..0x140032760`):
 1. It rotates the firing direction by `-0.3 rad` and loops **6 times** (`lVar26 = 6`), stepping the direction by `+0.1 rad` each iteration (`0.6 rad` / `34.4 deg` fan).
-2. For each of the 6 projectiles, it allocates a `Body` (`New(0xa40)`), calls `CreateShell_(body, x, y, 2.0, 2.0, 1000.0, 3)`, attaches a `"shrap"` sprite, and initializes:
+2. For each of the 6 projectiles, it allocates a `Body` (`New(0xa40)`), calls `CreateShell(body, x, y, 2.0, 2.0, 1000.0, 3)`, attaches a `"shrap"` sprite, and initializes:
 
 | Offset | Field | Value written | Address | Meaning |
 |---|---|---|---|---|

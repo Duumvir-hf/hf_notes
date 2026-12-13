@@ -419,7 +419,7 @@ at `0x8210`–`0x821c`. Sizes are inferred from guard spacing, not from a decomp
   text-grid pass: `00-element-render-pass.md`.
 * **Lighting and post-process** — sprite colour, ambient, blend, `MapPostProcessing`
   (`MAP_POST_GLITCH_POWER` is one of its uniforms): `01-sprite-lighting.md`.
-* **ABI of the callees** (`Gfx_QuadRenderEx`, `Gfx_DrawCircleClipped`, `playSFXSound?` …):
+* **ABI of the callees** (`Gfx_QuadRenderEx`, `Gfx_DrawCircleClipped`, `playSFXSound` …):
   `03-signatures-and-call-sites.md`.
 * **`END_BRIEFING_TRAJ` physics**: not read; the statics/constants/calls above are the
   verified surface.

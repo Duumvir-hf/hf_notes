@@ -1,7 +1,7 @@
 # Strategic-map GUI render path (1.163): lighting, flashing, disappearing elements
 
 [Findings index](../README.md) · [Graphics knowledge base](../../../hf_graphics/README.md) ·
-[Strategic-map GUI](../../../hf_graphics/strategic-map-gui.md) · [Ghidra log, 2026-12-07](../../ghidra/2026-12-07/ghidra-changes-2026-12-07.md)
+[Strategic-map GUI](../../../hf_graphics/strategic-map-gui.md) · [Ghidra log, 2026-12-07](../../ghidra/2026-12-07/ghidra-changes-2026-12-07.md) · [Ghidra name state, 2026-12-13](../../ghidra/2026-12-13/ghidra-changes-2026-12-13.md)
 
 Why a mod-added control on the Highfleet **strategic map** does not light, blink or survive
 like the Shipworks GUI, and which native calls must be given their full argument list.
@@ -40,7 +40,7 @@ is the parent reconciliation** and resolves the one place they disagreed.
    (`0x143a1198c`, 0 = 1.0), `contrast` (`0x143a11990`), `glitchPower` (`0x1403c0e60`),
    `isOffsetY` (`0x143a11978`) and `screen_on` (`0x1403c0e68`) are globals written by
    `UpdateStrategicFleet` (take-off/landing), `creatureLogic` (missile hit) and
-   `SomethingWithLevelSerias`. `Escadra+0x168` (0..9000) drives the vertical roll and
+   `Screen_UpdateLevelSeria`. `Escadra+0x168` (0..9000) drives the vertical roll and
    glitch; the 0.9/1.2 brightness/contrast state is separate and sustained.
 4. **`ambient` is not the cause for native GUI.** Every GUI builder sets
    `Body+0xa14 = 1.0`; `Sprite_InitDefaultFields` sets `Sprite+0x12c = 0`. The scene light
@@ -50,7 +50,7 @@ is the parent reconciliation** and resolves the one place they disagreed.
    (inside the post) and the M11 fallback (outside it); using the `+0x958` frame stamp as a
    "drawn this frame" key; `setupPropsSecondaryMapModes` rewriting opacity/stage by name
    every frame (including a `Math_OscillateSin` pulse and a cross-fade); and repeated
-   `SetBackground_` appending sprites.
+   `Body_AddSprite` appending sprites.
 6. **Disappearing has six real sources:** `+0x48 < 2`; opacity `0` dropping the body from
    HUD-marker registration; the `BLACK`/`MAPMODE_SHADOW` overlays covering the pixels;
    prefix destroy (`A_`, `MISSILE_MARK`, `PRESELECT`); a parent's death recursively killing
@@ -58,7 +58,7 @@ is the parent reconciliation** and resolves the one place they disagreed.
    `+0xc7c`.
 7. **The HGBB lesson repeats.** `Body_ConfigureGuiShell` is 12 slots with the four floats
    permuted (x/y in `XMM2/XMM3`, width/height on the stack, font scale in the last float
-   slot); `SetBackground_` hides a bool and an insertion index; `Gui_SetSpriteAnimation`
+   slot); `Body_AddSprite` hides a bool and an insertion index; `Gui_SetSpriteAnimation`
    hides the animation name entirely; `Gfx_QuadRenderEx` puts its scales on the stack;
    `Gui_BuildAmmoPurchasePanel` and `Gui_BuildAmmoPurchaseWindow` have parameters Ghidra
    does not show.
@@ -92,7 +92,7 @@ sides of the post, so the same sprite steps between two brightnesses.
 ## Open questions
 
 * Why `MAPMODE_FLEET` is re-drawn after the map post (placement proven, motive not).
-* Which exact strategic event selects the 0.9/1.2 state in `SomethingWithLevelSerias`.
+* Which exact strategic event selects the 0.9/1.2 state in `Screen_UpdateLevelSeria`.
 * `Gui_RenderElementPass`'s own read/write of `glitchPower` (`0x140154d23`/`0x140154d4a`);
   the body is too large for the decompiler.
 * The P1-vs-stage-loop ordering of the `BLACK` overlay body; both notes agree it is before

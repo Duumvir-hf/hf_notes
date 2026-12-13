@@ -31,12 +31,12 @@ log, `[guess]`. Nothing in the program was modified. The shared Ghidra instance 
 | `0x14002d7b0` | `Body_UpdateHudMarkers` | decompile | layer formula, the sprite markers, the `+0x8b8`/`+0x8f4` special list |
 | `0x140049570` | `Body_InitDefaultFields` | disassembly | `+0x8b8` starts at 0; only the creature-sprite setters write it |
 | `0x1401c5b40` | `Gui_ShowCursorTooltip` | decompile | the cursor body: name "cursor", stage `0x45`, one sprite in `+0x8c0` |
-| `0x14001be50` | `SetBackground_` | decompile | appends a `Sprite` to `+0x8c0/+0x8c8/+0x8d0` |
+| `0x14001be50` | `Body_AddSprite` | decompile | appends a `Sprite` to `+0x8c0/+0x8c8/+0x8d0` |
 | `0x140242c10` | `Gui_RemoveCursorTexture` | decompile | cursor tooltip texture list, not the body |
-| `0x1401a9420` | `Gui_DestroyElementsByName` | xref scan over `!ClickFunc` | prefix destroy; the only `PRELANDING` call is the CANCEL branch |
-| `0x1401356ab` | `!ClickFunc` PRELANDING_CANCEL branch | window | destroy `PRELANDING` + arm a stage-`0x45` blackout |
-| `0x1401355be`..`0x140135693` | `!ClickFunc` PRELANDING_OK branch | window | card flags, then `LoadCity_(player)` |
-| `0x140263540` | `LoadCity_` | decompile | sets `CURRENT_LOCATION`, calls `SetLevelSeriaToLoad_` |
+| `0x1401a9420` | `Gui_DestroyElementsByName` | xref scan over `GUI_ClickFunc` | prefix destroy; the only `PRELANDING` call is the CANCEL branch |
+| `0x1401356ab` | `GUI_ClickFunc` PRELANDING_CANCEL branch | window | destroy `PRELANDING` + arm a stage-`0x45` blackout |
+| `0x1401355be`..`0x140135693` | `GUI_ClickFunc` PRELANDING_OK branch | window | card flags, then `LoadCity?(player)` |
+| `0x140263540` | `LoadCity?` | decompile | sets `CURRENT_LOCATION`, calls `Scene_RequestLevelLoad` |
 | `0x140040440`..`0x140040496` | `creatureLogic` prelanding branch | window | build guard `+0x461 == 0 && +0x368 == 0` and the city flag `+0x2ec` |
 | `0x140040e76` | `creatureLogic` landing-transition branch | window | `Gui_BlackoutOverlay_BeginClear` (fade out, object stays) |
 | `0x1402130b0` / `0x140213fc0` | `Gui_BlackoutOverlay_BeginClear` / `_BeginOpaque` | decompile | reuse the singleton, never touch its stage |
@@ -45,8 +45,8 @@ log, `[guess]`. Nothing in the program was modified. The shared Ghidra instance 
 | `0x143a13b08` | `BLACK` singleton | xrefs | 5 readers; kill sites only in level scripts |
 | `0x1403bd0a0` | static flags | `read_memory` | `01 01 01 01 00 00 00 00` (band and overlay switches are 1) |
 
-Not decompiled: `Gui_RenderElementPass` `0x14014f370`, `initializeFleetMapGui?` `0x1401e2300`,
-`creatureLogic` `0x140033b90` and `!ClickFunc` `0x14012f120` as whole bodies. Every claim about
+Not decompiled: `Gui_RenderElementPass` `0x14014f370`, `GUI_initializeFleetMapGui` `0x1401e2300`,
+`creatureLogic` `0x140033b90` and `GUI_ClickFunc` `0x14012f120` as whole bodies. Every claim about
 them below comes from bounded instruction windows, as the blackboard requires.
 
 ## Who draws the cursor, and in which pass
@@ -58,11 +58,11 @@ them below comes from bounded instruction windows, as the blackboard requires.
 
 ```text
 name "cursor"   stage +0x8d8 = 0x45   gui = 1   scalable = 0   layer = 0
-one background sprite: SetBackground_(body, 0, "<cursor art>", -1.0, 0, -1)
+one background sprite: Body_AddSprite(body, 0, "<cursor art>", -1.0, 0, -1)
 attach to Level_m_world (vtable +0x50), SetLink(0x1403c0d38, body)
 ```
 
-`SetBackground_` `0x14001be50` appends one `Sprite` (0x1a8 bytes) to the body's sprite vector
+`Body_AddSprite` `0x14001be50` appends one `Sprite` (0x1a8 bytes) to the body's sprite vector
 `+0x8c0/+0x8c8/+0x8d0`. The GUI body's `+0x8b8` (the creature "mask" sprite) and `+0x8f4`
 (`maskMesh`) stay **zero**.
 
@@ -306,17 +306,17 @@ Two facts come straight out of this table:
 | step | code | effect |
 |---|---|---|
 | build | `creatureLogic` `0x140040491` -> `Landing_BuildPrelandingPanel` `0x1401dbdc0` | creates `PRELANDING_*` and `Gui_CreateBlackOverlay(fade=1, 0.5, 0xff000000, 1.0, 0, zOrder 0x44, 1)` |
-| OK | `!ClickFunc` `0x1401355be`..`0x140135693` | writes each card's `creature+0xb6d` landing flag, then calls `LoadCity_(player creature 0x143a13eb0)` at `0x14013567a`/`0x140135681` |
-| OK, continued | `LoadCity_` `0x140263540` | `CURRENT_LOCATION = creature+0x340`, `SetLevelSeriaToLoad_(city seria)` -> level transition |
-| OK, teardown | level load | the whole GUI world is destroyed (dump `#27` has 4 elements); the map is rebuilt on return (`initializeFleetMapGui?` `0x1401e2300`, dump `#28`) |
-| CANCEL | `!ClickFunc` `0x1401356ab` | `Gui_DestroyElementsByName("PRELANDING")` at `0x1401356b2` — **prefix** match, kills TXT/OK/CANCEL/MINIFIG/DESCRIPTION; then `Gui_BlackoutOverlay_BeginOpaque(... zOrder 0x45 ...)` at `0x1401356dc` |
+| OK | `GUI_ClickFunc` `0x1401355be`..`0x140135693` | writes each card's `creature+0xb6d` landing flag, then calls `LoadCity?(player creature 0x143a13eb0)` at `0x14013567a`/`0x140135681` |
+| OK, continued | `LoadCity?` `0x140263540` | `CURRENT_LOCATION = creature+0x340`, `Scene_RequestLevelLoad(city seria)` -> level transition |
+| OK, teardown | level load | the whole GUI world is destroyed (dump `#27` has 4 elements); the map is rebuilt on return (`GUI_initializeFleetMapGui` `0x1401e2300`, dump `#28`) |
+| CANCEL | `GUI_ClickFunc` `0x1401356ab` | `Gui_DestroyElementsByName("PRELANDING")` at `0x1401356b2` — **prefix** match, kills TXT/OK/CANCEL/MINIFIG/DESCRIPTION; then `Gui_BlackoutOverlay_BeginOpaque(... zOrder 0x45 ...)` at `0x1401356dc` |
 | cover fade | `creatureLogic` `0x140040e76` | `Gui_BlackoutOverlay_BeginClear(delay, 0, 1.0, parent, zOrder 0x3b, 0)` — fades, does not destroy |
 | cover kill | level script `0x1402ae06d`..`0x1402ae077` (also `0x1402aee4f`, `0x1402bfd2c`, `0x1402c1eb0`) | `RCX = [0x143a13b08]`, `[RCX]->vtable[+0x48]()` = `Body_Kill` |
 
 So:
 
 * **OK destroys nothing by name.** The `PRELANDING` prefix destroy exists only in the CANCEL
-  branch. OK goes through `LoadCity_` -> level seria, and the panel dies with the whole GUI.
+  branch. OK goes through `LoadCity?` -> level seria, and the panel dies with the whole GUI.
 * **`BLACK` survives at stage `0x44` whenever it is dismissed by the fade path.** The two
   blackout helpers are get-or-create wrappers that *never touch `+0x8d8`*:
 
@@ -389,7 +389,7 @@ M11 is the correct seam and stays. Only the sprite source is wrong.
    sprite vector, not `+0x8b8`:
 
 ```rust
-// sprite 0 is the cursor's single SetBackground_ sprite, the one the marker band draws.
+// sprite 0 is the cursor's single Body_AddSprite sprite, the one the marker band draws.
 let begin: usize = read(body + ELEMENT_SPRITES_BEGIN); // 0x8c0
 let end: usize = read(body + ELEMENT_SPRITES_END);     // 0x8c8
 if end <= begin { return; }
@@ -452,7 +452,7 @@ Confirmed `[code]`:
   position used.
 * v0.3.61's re-submit returns early because `+0x8b8` is 0 and `plausible(0)` is false; the
   drawn sprite is `(*(u64**)(body+0x8c0))[0]`.
-* `!ClickFunc`'s PRELANDING_OK branch calls `LoadCity_(player)`; the panel is destroyed by the
+* `GUI_ClickFunc`'s PRELANDING_OK branch calls `LoadCity?(player)`; the panel is destroyed by the
   following level transition, not by a name destroy. The only `"PRELANDING"` prefix destroy is
   the CANCEL branch.
 * `Gui_BlackoutOverlay_BeginClear/BeginOpaque` reuse the singleton without touching its stage;
@@ -467,7 +467,7 @@ Uncertain / not read:
   is the only stage that can be there in those frames; not proven from the log.
 * Which input destroyed the `PRELANDING_*` between `#20` and `#21` (the log records a
   `MAPMODE_LAND` click, and the LAND branch's destroy path was not identified; the CANCEL branch
-  is the only name destroy in `!ClickFunc`).
+  is the only name destroy in `GUI_ClickFunc`).
 * Whether `+0x928` is 0 on the cursor body at runtime (assumed; only affects the unused slot
   filter for a body with no slots).
 * The exact `Hud_MarkerSetColor` colour argument for the band (XMM12 at `0x14030d540`); it does

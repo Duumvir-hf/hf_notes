@@ -29,7 +29,7 @@ Verified order inside `VideoTask_RenderMapScene` `0x14030a6b0`:
 | 5 | `0x14030d68d` | map-post fisheye variant (`ShaderMapPostProcessing` technique `+0x128`) | part of the pass | yes |
 | 6 | `0x14030d973` | bloom overlay, gated `[0x14801fd00]` | before the main post | yes |
 | 7 | `0x14030d98b`–`0x14030d9b0` | **map post `ps_main`**: `ShaderMapPostProcessing` `[0x143a139c8]` technique `+0x118`, full-screen `Gfx_DrawOverlaySprite` `0x1402f4410` | **is the pass** | yes |
-| 8 | `0x14030d9b5`–`0x14030da75` | **`MAPMODE_FLEET` explicitly re-drawn**: `FindElementByName("MAPMODE_FLEET")` (`0x14036d050`), `Body_ProjectPointToScreen`, `Gfx_RenderQuad` | **no** | yes |
+| 8 | `0x14030d9b5`–`0x14030da75` | **`MAPMODE_FLEET` explicitly re-drawn**: `FindGuiElement("MAPMODE_FLEET")` (`0x14036d050`), `Body_ProjectPointToScreen`, `Gfx_RenderQuad` | **no** | yes |
 | 9 | `0x14030dae4` | **M11 seam** (`D3DEngine_FlushAndRestoreDefaultShader` `0x140083b50`) | **no** | yes |
 | 10 | `0x14030db31` | **screen-shade post-process**, mode `0x143a1196c`, six scalars | after | is the pass |
 | 11 | `0x14030ddcd` | bloom/prebloom composite, gate `0x14801fd00` at `0x14030ddec` | after | after |
@@ -57,7 +57,7 @@ panels that are drawn in P1/stage loop are inside it.
 
 | global | shader input | writer(s) | behaviour |
 |---|---|---|---|
-| `0x143a1198c` | `brightness` (0 -> 1.0) | `SomethingWithLevelSerias` `0x1402acc97`, `0x1402ad2f7`, `0x1402ad374` (= 0.9); `mainDialogWithChoices` `0x1400af5d7` (= 0); also `0x1400af918` (= 0.9) | sustained whole-frame ~10% darkening |
+| `0x143a1198c` | `brightness` (0 -> 1.0) | `Screen_UpdateLevelSeria` `0x1402acc97`, `0x1402ad2f7`, `0x1402ad374` (= 0.9); `mainDialogWithChoices` `0x1400af5d7` (= 0); also `0x1400af918` (= 0.9) | sustained whole-frame ~10% darkening |
 | `0x143a11990` | `contrast` (0 -> 1.0) | same sites (= 1.2) | sustained contrast stretch |
 | `0x1403c0e60` | `glitchPower` | `creatureLogic` (`0x140040e88`–`0x140040ec3`, 20/1/0.1), `UpdateStrategicFleet` (`0x140113490`), `UpdateZoom` decay (`0x14026b5c3`), `Gui_RenderElementPass` (`0x140154d4a`), input/video tasks | transient CRТ tear |
 | `0x143a11978` | `isOffsetY` | `creatureLogic` (`0x140040e00`), `UpdateStrategicFleet` (`0x140113498`), input/video tasks | vertical roll amount |
@@ -115,7 +115,7 @@ The sharp whole-frame change is `ShaderMapPostProcessing` (step 7 above), not th
 screen shade:
 
 * take-off: `isOffsetY` 30 -> 0 and `glitchPower` decays; also `screen_on` if
-  `SomethingWithLevelSerias` set `0x1403c0e55`. Reads as "normalises".
+  `Screen_UpdateLevelSeria` set `0x1403c0e55`. Reads as "normalises".
 * flight: clean (`isOffsetY = 0`, glitch at its floor).
 * landing: the reverse; plus the 0.9/1.2 state in the branches read.
 * missile hit: `creatureLogic` sets `glitchPower` 20/1/0.1 and `isOffsetY`, arms `BLACK`,
@@ -131,7 +131,7 @@ The ESC/transition screen shade (`0x143a11968`, animated 0.04/frame by `UpdateZo
 | switching draw paths between the loop-1 transform detour (inside post) and the M11 fallback (outside post) | order above; `hf-ccu` uses both | the overlay steps between two brightnesses frame to frame |
 | using `Body_UpdateRenderTransform`'s `+0x958` stamp as a "drawn this frame" key | `0x14004dd50` early-out; stamp reused by the scene | missing draw / double draw / blink |
 | `setupPropsSecondaryMapModes` runs for every live element every frame and rewrites `+0x8f8`/`+0x8d8`/`+0xa38` by name | `Gui_Update` `0x14016c6f8` calls vtable `+0x348`; branch at `0x140149553` calls `Math_OscillateSin(5.0, trough, 1.0, 0)` and writes `+0x8f8` at `0x14014958f`; cross-fade `1 - linked.opacity` at `0x1401496a7` | a mod element that borrows a vanilla identifier pulses or cross-fades against its will |
-| repeated `SetBackground_` appends sprites instead of replacing | `0x14001be50` | two copies at slightly different alpha/position = shimmer |
+| repeated `Body_AddSprite` appends sprites instead of replacing | `0x14001be50` | two copies at slightly different alpha/position = shimmer |
 | sprite animation frame / per-frame `+0x118` writes | `Sprite_UpdateAnimation` `0x1402e2200` | normal animation, but can look like flicker |
 | frame-stamp reuse + two stage loops | `0x14030d0e0` / `0x14030de15` | double marker draw in the abort case |
 
@@ -174,7 +174,7 @@ The classic "visible until I open a panel" is usually the HUD-marker opacity rul
    per-element name dispatch that rewrites opacity/stage/focus. Keep mod identifiers
    <= 15 characters, or handle the heap-string form (`+0xa40` data, `+0x50` length,
    `+0x58` capacity).
-6. **One background sprite.** `SetBackground_` appends; call it once, then change the
+6. **One background sprite.** `Body_AddSprite` appends; call it once, then change the
    existing sprite's animation/colour.
 7. **`+0x48` is not a bool.** Use `>= 2`; hide with `0` only if you will restore it.
 8. **Never cache a pointer across a rebuild.** Rebuild destroys the element and its
@@ -199,7 +199,7 @@ The classic "visible until I open a panel" is usually the HUD-marker opacity rul
 
 * Why the game re-draws `MAPMODE_FLEET` after the post (motive only; the placement is
   proven).
-* Which event branch writes `SomethingWithLevelSerias`' 0.9/1.2 state; the bodies are
+* Which event branch writes `Screen_UpdateLevelSeria`' 0.9/1.2 state; the bodies are
   oversized and were not decompiled.
 * The exact visual sign of `isOffsetY = 30` on the ground vs 0 in flight; not compared
   against a live frame.

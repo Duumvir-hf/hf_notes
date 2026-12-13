@@ -3,13 +3,13 @@
 How a DLL mod makes the game play one of its own sounds (a radio line, an alarm, an effect). Confirmed in play with `hf_ally` v0.10.1 on Steam **1.163** (2026-10-17). All addresses are 1.163; the 1.151 addresses are **[not read]**. Tags: legend in [../README.md](README.md).
 
 ## Summary (all confirmed in play, 2026-10-17) [game]
-* A mod plays a game sound by calling `playSFXSound_` (`0x1402e30e0`) on the game thread; the volume pointer must hold 1.0.
+* A mod plays a game sound by calling `playSFXSound` (`0x1402e30e0`) on the game thread; the volume pointer must hold 1.0.
 * The sound `name` can be (1) a stock `sound.res` name, (2) a name we add with a `Sound` block to a `.res` the game loads, or (3) a **file path** below the game folder, loaded on first use without any `.res` edit. All three work; (3) is the one to ship because it touches no game file.
 * A **`.res` file** is an HGE resource script: text blocks `Sound <name> { filename=...  resgroup=3 }` (also `Texture`, `Animation`, `Font`, `Particle`, ...) that give assets short names; `media.res` `Include`s the others and the game reads them at start-up and asks for assets by name (language in [formats.md](formats.md)). The path fallback was seen for sounds only; textures and sprites probably still need a `.res` entry [guess].
 * Entry hooks need a stack pad (below); `hf_ally` plays join, F8, retreat and death lines this way, `hf_voice` plays key-bound lines. The shipped package: [mods/voice.md](mods/voice.md).
 
 ## The recipe [game]
-Call the game's own sound player, `playSFXSound_` at **`0x1402e30e0`** (Ghidra `playSFXSound_`; the probe calls it `playSFXSound?`). Its entry is `48 8b c4 48 89 58 08 48 89 68 10 48 89 70 18` (15 bytes): use it as the byte precheck. The argument layout below is copied from the stock radio's own call at `0x1402d6d32` (end of `PlayRadioSounds_`), so it is a call the game itself makes [code].
+Call the game's own sound player, `playSFXSound` at **`0x1402e30e0`** (Ghidra `playSFXSound`; older notes wrote `playSFXSound_` / `playSFXSound?`). Its entry is `48 8b c4 48 89 58 08 48 89 68 10 48 89 70 18` (15 bytes): use it as the byte precheck. The argument layout below is copied from the stock radio's own call at `0x1402d6d32` (end of `PlayRadioSounds?`), so it is a call the game itself makes [code].
 
 | Arg | Where (Win64) | Radio value | Meaning |
 |---|---|---|---|
@@ -39,7 +39,7 @@ It ran from `hf_ally`'s battle-manager hook (`0x1402cc260`, the game thread) [ga
 ## The pitfall: the volume pointer (the reason v0.10.0 was silent) [game]
 Argument 6 is stored in the sound object (`+0x88`). The per-frame updater (`0x1402e5000`, mislabeled `...sqrtf` in Ghidra) calls `FUN_1402e2da0` for every live sound, which ends with `volume *= *param_6` [code]. The stock radio stores the call's return value (1.0) in that float right after the call. v0.10.0 passed a float holding 0.0: the call returned 1.0 (`-> 1` in the log), `client.log` had no error, and nothing was audible. v0.10.1 initialises the float to 1.0: audible [game]. Rules:
 * The pointer is **kept** for the life of the sound: never a stack local (use-after-return). `hf_ally` uses a ring of 8 statics, all `1.0f`.
-* Both `playSFXSound_` and `FUN_1402e2da0` null-check it (`if (p != 0)`), so **NULL should also work and is the simpler choice** [code]; untried in game.
+* Both `playSFXSound` and `FUN_1402e2da0` null-check it (`if (p != 0)`), so **NULL should also work and is the simpler choice** [code]; untried in game.
 * Debug rule: a logged `-> 1` with no audio points at volume (this pointer, argument 4, the game's volume sliders), not at the name lookup.
 
 ## Names and failures
@@ -49,13 +49,13 @@ Argument 6 is stored in the sound object (`+0x88`). The per-frame updater (`0x14
 * `hf_probe` (`hook_sounds`) detours this entry; a mod with a 15-byte precheck (`hf_ally`) then turns its sounds off. The hook list is in [hooks.md](hooks.md).
 
 ## Your own sounds: a file path is a valid name [code][game], `hf_voice` v0.1.2
-`playSFXSound_` resolves `name` with `CopyNameIntoMedia` (`0x1401702b0`): first the `Media_res` sound table; **if the name is not there it calls HGE `Effect_Load(name, 0)` (`AnotherHGE_` vtable `+0x138`), which loads it as a file path, and registers the handle under that name** (later calls hit the table). So a loose `.wav` plays with no `.res` edit and no vanilla file touched: pass `Media\Snd\custom\quite_sure.wav` (backslashes as in `sound.res`; the name is copied into a ~150-byte buffer). Put mod sounds in their own folder, `<game dir>/Media/Snd/custom/` (vanilla has `RADIO`, `RADIO_ENG`, `taunts`, `INTER`, `MUSIC`, `worm`). Format: the game's own are 16-bit stereo 44.1 kHz; BASS should take any PCM, an 8-bit mono 11.025 kHz file plays fine [game]. The other route, **recommended by another modder** and the one the game itself uses: add a `Sound <name> { filename=...  resgroup=3 }` block to a `.res` the game loads (here appended to `Media/Snd/sound.res`, CRLF file, backup `sound.res.orig_pre-hf_voice`), then pass the plain name. It costs an edit of a vanilla file (a Steam file verification or update restores it), but the sound becomes a normal named resource, loaded at start-up (a bad file shows in `hge.log`) and usable by any mod. `hf_voice` tests both side by side (F9 path, F11 name): **both work in play, as does the stock name (F10)** [game].
+`playSFXSound` resolves `name` with `CopyNameIntoMedia` (`0x1401702b0`): first the `Media_res` sound table; **if the name is not there it calls HGE `Effect_Load(name, 0)` (`AnotherHGE_` vtable `+0x138`), which loads it as a file path, and registers the handle under that name** (later calls hit the table). So a loose `.wav` plays with no `.res` edit and no vanilla file touched: pass `Media\Snd\custom\quite_sure.wav` (backslashes as in `sound.res`; the name is copied into a ~150-byte buffer). Put mod sounds in their own folder, `<game dir>/Media/Snd/custom/` (vanilla has `RADIO`, `RADIO_ENG`, `taunts`, `INTER`, `MUSIC`, `worm`). Format: the game's own are 16-bit stereo 44.1 kHz; BASS should take any PCM, an 8-bit mono 11.025 kHz file plays fine [game]. The other route, **recommended by another modder** and the one the game itself uses: add a `Sound <name> { filename=...  resgroup=3 }` block to a `.res` the game loads (here appended to `Media/Snd/sound.res`, CRLF file, backup `sound.res.orig_pre-hf_voice`), then pass the plain name. It costs an edit of a vanilla file (a Steam file verification or update restores it), but the sound becomes a normal named resource, loaded at start-up (a bad file shows in `hge.log`) and usable by any mod. `hf_voice` tests both side by side (F9 path, F11 name): **both work in play, as does the stock name (F10)** [game].
 
 The call must run on the **game thread**. A per-frame, always-running site that works: `SomethingInputTask` `0x14018dbf0` (entry `48 8b c4 48 89 58 08 48 89 70 10`, 11 bytes), used by `hf_voice` (v0.1.2) through a `Trampoline` that pads the stack: **`sub rsp,8`, `preserved_call`, `add rsp,8`, then the stolen bytes** (`detour_trampoline`). Do **not** use plain `patch_call` on a function entry that has no `push` in its first bytes: patchy's register saver expects RSP 0 mod 16, an entry has 8 mod 16, and the Rust callback then faults in its first aligned SSE store (v0.1.0/v0.1.1 crashed this way: `ACCESS_VIOLATION address FA2514FB` on the first frame, before the callback could log anything). `patch_call` also runs the stolen bytes *before* the call, not after. `hf_ally`'s battle hook only works because its stolen prologue contains a `push rdi`. Poll keys with `GetAsyncKeyState` there and only while the game window is foreground, or the key fires while typing in another program. See [mods/voice.md](mods/voice.md).
 
 ## The stock radio, for reuse [code]
-* `PlayRadioSounds_` (`0x1402d5910`, `(int* code, float* out)`): a 35-case table from a code to a radio line (`0` death, `1` evac, `3` stall, `0x10..0x14` lost energy/generator/leg/missile/engine, `0x15..0x19` craft launch/lost, `0x1b` kill, `0x1d..0x21` go0..go4 ...), then the call above with `*out = result`. Only its caller list is odd (one bogus Ghidra caller); it is reached through a function pointer or jump table.
-* `PlayRadioSound_` (`0x1401b1fb0`, `(base, rand?, bound, sep)`) builds `base` + separator + zero-padded number; the random pick calls an HGE vtable function whose arguments the decompiler dropped, so "random in 1..bound" is a [guess]. Mods that want a specific file just call `playSFXSound_` with the exact name.
+* `PlayRadioSounds?` (`0x1402d5910`, `(int* code, float* out)`): a 35-case table from a code to a radio line (`0` death, `1` evac, `3` stall, `0x10..0x14` lost energy/generator/leg/missile/engine, `0x15..0x19` craft launch/lost, `0x1b` kill, `0x1d..0x21` go0..go4 ...), then the call above with `*out = result`. Only its caller list is odd (one bogus Ghidra caller); it is reached through a function pointer or jump table.
+* `String_BuildIndexedName` (`0x1401b1fb0`, `(base, rand?, bound, sep)`) builds `base` + separator + zero-padded number; the random pick calls an HGE vtable function whose arguments the decompiler dropped, so "random in 1..bound" is a [guess]. Mods that want a specific file just call `playSFXSound` with the exact name.
 * Map code uses the same player: `mission_end`, `radio_kill_06` on `MAPMODE_RADIO_HANDSET` (listed in the next section).
 
 ## What `hf_ally` plays (v0.10.1/v0.10.2, config `ally_sounds`, default on)
@@ -68,7 +68,7 @@ The call must run on the **game thread**. A per-frame, always-running site that 
 
 ## Stopping a sound: the `Sound` record [code, 2026-11-15]
 
-`playSFXSound_` returns only `1.0`/`-1.0`, never a handle, so a mod cannot stop a sound through the
+`playSFXSound` returns only `1.0`/`-1.0`, never a handle, so a mod cannot stop a sound through the
 call itself. The game keeps a record per playing sound, which can be found to stop its channel.
 The contributor reports a probe run (`hf_gun_mechanics` v0.15.0-probe) and three earlier crashes
 (2026-11-15); those runs were not independently reproduced. The layout and native cleanup paths
@@ -121,7 +121,7 @@ After checking that the slot is non-null and points to a valid `Sound`, compare
 is dedicated to that live instance. Reusing it for overlapping sounds can produce several matches;
 the eight-slot status rings in `hf_voice` and `hf_ally` are not unique instance IDs.
 
-`playSFXSound_` keeps the requested kind in `record + 0x28` and inserts into that kind's array.
+`playSFXSound` keeps the requested kind in `record + 0x28` and inserts into that kind's array.
 Scanning all 13 kinds is not a substitute for scanning the separate fizzled/dying list at
 `DAT_147fc76a0`: displaced records leave the arrays and enter that list. In the examined paths,
 they fade by reducing `volume` by `frame_time_ * 50.0` and are destroyed; no move-back path was found.
@@ -163,7 +163,7 @@ let destroy: unsafe extern "C" fn(usize, u32) -> usize =
 destroy(record, 1);
 ```
 
-`Sound_Destructor` (`0x1402e2c10`, vtable `0x140376598`) stops the handle through HGE `+0x200`
+`Sound_ScalarDeletingDestructor` (`0x1402e2c10`, vtable `0x140376598`) stops the handle through HGE `+0x200`
 if HGE `+0x220` reports it playing. It writes `-1.0` to a non-null `fadeVolume` only when
 `link.node != NULL || noOwner != 0`, unlinks the **owner Link**, frees the name, and frees the record
 when `deleteFlag & 1` is set. **It does not remove audio-container membership or update counters.**
@@ -188,13 +188,13 @@ if (sound->fadeVolume == NULL) return true;
 return *sound->fadeVolume >= 0.0f;
 ```
 
-`playSFXSound_` sets `noOwner = (owner == NULL)`, so an originally ownerless sound takes the
+`playSFXSound` sets `noOwner = (owner == NULL)`, so an originally ownerless sound takes the
 second path, not the first. Non-looping records skip the fade lifetime test; looping records that
 reach it accept **zero**. Thus `0.0` mutes but does not request removal. Records sharing a multiplier
 can all be muted/unmuted together; repeatedly creating loops can accumulate simultaneous playback.
 Use an explicit stop path rather than treating mute as destruction.
 
-Also: `playSFXSound_` resets `*fadeVolume` from `-1.0` to `0.0` on the next call, so `-1.0` is only a
+Also: `playSFXSound` resets `*fadeVolume` from `-1.0` to `0.0` on the next call, so `-1.0` is only a
 momentary "dead" marker, not a reliable flag to poll.
 
 ### Reported probe failures and corrected interpretation

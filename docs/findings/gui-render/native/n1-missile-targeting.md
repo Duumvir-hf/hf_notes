@@ -28,14 +28,14 @@ Status: **complete** for the questions asked. Everything below is `[code]` unles
 | `0x1401bc600` | `Gui_ResetButtonDefaults` (0xac B) | decompile | clears the flag (cancel path) |
 | `0x1402cbd80` | `Level_ResetGlobalState` (0x4d1 B) | decompile | clears the flag on level reset |
 | `0x14029a7d0` | `combatEvents` (0x523 B) | decompile | only non-click reader: keeps combat markers on while aiming |
-| `0x14012f120` | `!ClickFunc` | bounded windows only | six target-click blocks and the switch toggle |
+| `0x14012f120` | `GUI_ClickFunc` | bounded windows only | six target-click blocks and the switch toggle |
 | `0x1402017a0` | `Escadra_DetachShips` (0x865 B) | decompile | sets/clears `MAP_DETACH`, then refreshes the panels |
 | `0x14025f1f0` | `Gui_SetActiveElement` | decompile + xrefs | proves `ACTIVE_DIALOG` is the drag element, not a dialog |
-| `0x14025afd0` | `SetLevelSeriaToLoad?` (0x2c7 B) | decompile + window | sets `SCENE_FLAGS[2] = 1` |
+| `0x14025afd0` | `Scene_RequestLevelLoad` (0x2c7 B) | decompile + window | sets `SCENE_FLAGS[2] = 1` |
 | `0x140229a80` | `renderStuffToMap?` (0xbe0 B) | window | clears `SCENE_FLAGS[2] = 0` |
 | `0x143a15a70` | missile-switch `Link[4]` table (0x60 B) | xrefs + `selectMissileType` | four 0x18-byte slots, node at `+8` |
 | `0x143a13e60` / `0x143a13e90` | `Link` to `MAPMODE_MISSILE_FIRE` / `MAPMODE_FLEET` | windows at `0x1401e447b`, `0x1401e332b` | node `+8` = `0x143a13e68` / `0x143a13e98` |
-| `0x143a1c3e0` | target point `Vec2` (two f32) | xrefs | written by `!ClickFunc`, read by the range draw |
+| `0x143a1c3e0` | target point `Vec2` (two f32) | xrefs | written by `GUI_ClickFunc`, read by the range draw |
 | `0x143a118f0` | max launched range f32 | windows | recomputed every frame |
 | `0x1403bd0a0` | renderer gate byte | `read_memory` | static `0x01`, no writer found |
 
@@ -65,8 +65,8 @@ genuine dialogues, which are covered by `MAP_DIALOGUE`; §8 gives the exact pred
 
 | step | native action | evidence |
 |---|---|---|
-| arm a warhead type | click a `MAPMODE_MISSILE_SW` child of `MAPMODE_FLEET`; `Gui::gui_i1` (`+0xc00`) toggles 0/1, `alarm` (`+0xe08`) becomes 1, `alarmColor` (`+0xe50`) becomes `0xff00ff00`, art `switch_01` -> `switch_01_on` | `!ClickFunc` `0x140134b60`-`0x140134bec`; `Gui_SetSpriteAnimation` `0x140052a10` |
-| or pick a loadout row | click a `LOADOUT_LIST` row -> `Map_BuildMissileMarkers` (`0x14012fc8e`), which builds `MISSILE_MARK` / `MISSILE_TARGET` and shows the cursor tooltip | `!ClickFunc` `0x14012fc8e`, `0x1401c4ee0` |
+| arm a warhead type | click a `MAPMODE_MISSILE_SW` child of `MAPMODE_FLEET`; `Gui::gui_i1` (`+0xc00`) toggles 0/1, `alarm` (`+0xe08`) becomes 1, `alarmColor` (`+0xe50`) becomes `0xff00ff00`, art `switch_01` -> `switch_01_on` | `GUI_ClickFunc` `0x140134b60`-`0x140134bec`; `Gui_SetSpriteAnimation` `0x140052a10` |
+| or pick a loadout row | click a `LOADOUT_LIST` row -> `Map_BuildMissileMarkers` (`0x14012fc8e`), which builds `MISSILE_MARK` / `MISSILE_TARGET` and shows the cursor tooltip | `GUI_ClickFunc` `0x14012fc8e`, `0x1401c4ee0` |
 | the latch | `Map_BuildMissileMarkers` writes `MAP_TARGET_TOOL = 1` at `0x1401c5aa7` | decompile |
 | the sustaining writer | next map frame, `Hud_DrawMissileRangeIndicator` recomputes the whole state from the four `Link` slots and writes 1/0 | `0x14027c476` / `0x14027c5b7` |
 
@@ -94,7 +94,7 @@ the `MAPMODE_MISSILE_SW` element. The element stores the linked missile entry at
 
 ### 2.3 Target picking
 
-`!ClickFunc` contains six blocks of the form
+`GUI_ClickFunc` contains six blocks of the form
 
 ```text
 if (MAP_DETACH) { ...detach tool... }
@@ -131,7 +131,7 @@ call site, not read from the switch table.)
 `Level_ResetGlobalState` (`0x1402cbf32`) and `Gui_ResetButtonDefaults` (`0x1401bc69b`) also
 write 0.
 
-Firing: `!ClickFunc` `0x140133c70` matches `MAPMODE_MISSILE_FIRE`, plays the button sound and
+Firing: `GUI_ClickFunc` `0x140133c70` matches `MAPMODE_MISSILE_FIRE`, plays the button sound and
 calls `0x140214c40` (missile launch / nuclear-escalation check).
 
 ## 3. Writers and readers of `MAP_TARGET_TOOL` (`0x147fc6fd7`, byte)
@@ -144,15 +144,15 @@ Complete xref list, re-verified with `get_xrefs_to`:
 | `0x14027c5b7` | `Hud_DrawMissileRangeIndicator` | W=0 | no switch armed: clear switches, point, link |
 | `0x1401c5aa7` | `Map_BuildMissileMarkers` | W=1 | after rebuilding `MISSILE_MARK`/`MISSILE_TARGET` and the tooltip |
 | `0x140242be7` | `changeMissileType` | W=0 | leave targeting, destroy markers, restore cursor tooltip |
-| `0x1401bc69b` | `Gui_ResetButtonDefaults` | W=0 | cancel path (right-click, `!ClickFunc` `0x140132446`) |
+| `0x1401bc69b` | `Gui_ResetButtonDefaults` | W=0 | cancel path (right-click, `GUI_ClickFunc` `0x140132446`) |
 | `0x1402cbf32` | `Level_ResetGlobalState` | W=0 | level/session reset |
 | `0x14029a896` | `combatEvents` | R | while set, `BattleHud_DrawCombatMarkers` is not skipped |
-| `0x140132399` | `!ClickFunc` | R | `MAP_MAP` target click / cancel |
-| `0x140132a42` | `!ClickFunc` | R | second map-element target click |
-| `0x140132ea5` | `!ClickFunc` | R | `MAP_ESCADRA` target click |
-| `0x1401332c4` | `!ClickFunc` | R | `MAP_MISSILE` target click |
-| `0x1401335fa` | `!ClickFunc` | R | `MAP_CRAFT` target click |
-| `0x140133916` | `!ClickFunc` | R | `MAP_RADIOGRAMM` target click |
+| `0x140132399` | `GUI_ClickFunc` | R | `MAP_MAP` target click / cancel |
+| `0x140132a42` | `GUI_ClickFunc` | R | second map-element target click |
+| `0x140132ea5` | `GUI_ClickFunc` | R | `MAP_ESCADRA` target click |
+| `0x1401332c4` | `GUI_ClickFunc` | R | `MAP_MISSILE` target click |
+| `0x1401335fa` | `GUI_ClickFunc` | R | `MAP_CRAFT` target click |
+| `0x140133916` | `GUI_ClickFunc` | R | `MAP_RADIOGRAMM` target click |
 
 That is the whole native use of the flag: one HUD draw writes it, one HUD draw reads it, and
 clicks route on it. No element visibility, no stage, no opacity, no map-renderer gate.
@@ -196,9 +196,9 @@ is `[0x147fc6fd0, 0x147fc6fda, 0x143a11902]`.
 
 | element | owner / link | role |
 |---|---|---|
-| `MAPMODE_FLEET` | `Link` `0x143a13e90`, node `0x143a13e98` (set in `initializeFleetMapGui?` `0x1401e332b` after constructing the panel at `0x1401e2f73`) | right-hand panel, 829x1080 at centre-origin x 546; parent of the missile widgets and the CCU overlay's surface |
+| `MAPMODE_FLEET` | `Link` `0x143a13e90`, node `0x143a13e98` (set in `GUI_initializeFleetMapGui` `0x1401e332b` after constructing the panel at `0x1401e2f73`) | right-hand panel, 829x1080 at centre-origin x 546; parent of the missile widgets and the CCU overlay's surface |
 | `MAPMODE_MISSILE_SW` x4 | children of `MAPMODE_FLEET` (`Link[4]` `0x143a15a70`), built by `selectMissileType` | warhead switches, 30x50 at (180/213/246/279, -420), `stage = 2`, art `switch_01` / `switch_01_on` |
-| `MAPMODE_MISSILE_TYPE_SELECT` | built in `initializeFleetMapGui?` `0x1401e483a`; sprites `radio_switch_01` and `radio_switch_01_sh` (`SetBackground_` `0x14001be50` at `0x1401e4867` / `0x1401e48a6`) | the knob between the switches and the type label |
+| `MAPMODE_MISSILE_TYPE_SELECT` | built in `GUI_initializeFleetMapGui` `0x1401e483a`; sprites `radio_switch_01` and `radio_switch_01_sh` (`Body_AddSprite` `0x14001be50` at `0x1401e4867` / `0x1401e48a6`) | the knob between the switches and the type label |
 | `MAPMODE_MISSILE_TYPE` | same builder, `0x1401e4965` | text label of the selected warhead |
 | `MAPMODE_MISSILE_FIRE` | `Link` `0x143a13e60`, node `0x143a13e68` | the fire button; enabled and coloured by the range draw |
 | `MAP_CHART` | 10000x25000 map sheet | its element draw is the hook that calls `handlePauseUnpause` |
@@ -208,13 +208,13 @@ is `[0x147fc6fd0, 0x147fc6fda, 0x143a11902]`.
 
 | element | field | writer | values during targeting |
 |---|---|---|---|
-| `MAPMODE_MISSILE_SW` | `Gui::gui_i1` `+0xc00` | `!ClickFunc` `0x140134b84`; `Hud_DrawMissileRangeIndicator` `0x14027c54f` (clear) | 1 armed, 0 idle |
+| `MAPMODE_MISSILE_SW` | `Gui::gui_i1` `+0xc00` | `GUI_ClickFunc` `0x140134b84`; `Hud_DrawMissileRangeIndicator` `0x14027c54f` (clear) | 1 armed, 0 idle |
 | | `alarm` `+0xe08` | `0x140134ba1`, `0x14027c574` | 1 when the slot has a missile link |
 | | `alarmColor` `+0xe50` | `0x140134bba` | `0xff00ff00` armed, `0xffff9900` idle |
 | | sprite animation | `0x140134bec` (`Gui_SetSpriteAnimation` `0x140052a10`) | `switch_01_on` armed, `switch_01` idle |
 | `MAPMODE_MISSILE_FIRE` | `+0xe08` / `+0xe50` / `+0xe40` | `Hud_DrawMissileRangeIndicator` `0x14027c45b`, `0x14027c51f`, `0x14027c516` | enabled, red `0xffff0000` (no point) or orange `0xffff9900` (point set), `+0xe40` 0 or 2.0 |
 | `MISSILE_TARGET` / `MISSILE_MARK*` | exists / `gui_i1` | `Map_BuildMissileMarkers` `0x1401c50c5` (set 1); `changeMissileType` `0x140242ad5` (set 0), `Gui_DestroyElementsByName("MISSILE_MARK")` at entry | created on picking, destroyed on leave |
-| global | `0x143a1c3e0`/`4` target point | `!ClickFunc` `0x1401323ff`/`0x14013240c`, `0x140132427` | world point or (0,0) |
+| global | `0x143a1c3e0`/`4` target point | `GUI_ClickFunc` `0x1401323ff`/`0x14013240c`, `0x140132427` | world point or (0,0) |
 | global | `0x143a118f0` max range | `0x14027c2ed`, `0x14027c396` | `max Stats+0x160` over armed slots |
 
 **Nothing writes `+0x48` (active), `+0x8f8` (opacity), `+0x8d8` (stage) or `+0x488/+0x48c`
@@ -269,13 +269,13 @@ CCU seam still fires during targeting — it draws a hidden overlay, not a missi
 | symbol | CCU address | meaning (evidence) | value during targeting |
 |---|---|---|---|
 | `CAMPAIGN_MAP` | `0x147fc6fd0` | campaign map scene live; read by `VideoTask_RenderMapScene` `0x14030cee9` and ~80 other sites | 1 |
-| `MAP_DIALOGUE` | `0x147fc6fd2` | a native dialogue scene is running over the map; set at `0x1402b3b42` and cleared at `0x1402b3fab` inside `SomethingWithLevelSerias` (oversized, windows only); it also lets `Hud_DrawZoomViewOverlay` keep drawing the map HUD under the dialogue | 0 |
-| `MAP_DETACH` | `0x147fc6fd6` | the detach-ships tool mode; written at `0x14027bf2e` and cleared by `Escadra_DetachShips` `0x140201d61`; read by `handlePauseUnpause` `0x14022960c` (draws the target-distance label) and by the same six `!ClickFunc` blocks, ahead of targeting | 0 |
+| `MAP_DIALOGUE` | `0x147fc6fd2` | a native dialogue scene is running over the map; set at `0x1402b3b42` and cleared at `0x1402b3fab` inside `Screen_UpdateLevelSeria` (oversized, windows only); it also lets `Hud_DrawZoomViewOverlay` keep drawing the map HUD under the dialogue | 0 |
+| `MAP_DETACH` | `0x147fc6fd6` | the detach-ships tool mode; written at `0x14027bf2e` and cleared by `Escadra_DetachShips` `0x140201d61`; read by `handlePauseUnpause` `0x14022960c` (draws the target-distance label) and by the same six `GUI_ClickFunc` blocks, ahead of targeting | 0 |
 | `MAP_TARGET_TOOL` | `0x147fc6fd7` | missile-aiming latch; a switch is armed | **1** |
 | `ACTIVE_DIALOG` | `0x143a13e08` | the element **being dragged**: set by `Gui_SetActiveElement` from `GuiElement_HandleMouseButton` (`0x14012d3b7`) only for elements with `+0xca2` set, cleared on release by `Gui_ClearActiveElement` `0x14024c660`. It is not written by any dialogue builder. | 0 (no drag) |
 | `SCENE_FLAGS[0]` | `0x147fc6fd0` | = `CAMPAIGN_MAP` | 1 |
 | `SCENE_FLAGS[1]` | `0x147fc6fda` | not read in this study | not read |
-| `SCENE_FLAGS[2]` | `0x143a11902` | level transition in progress: set to 1 by `SetLevelSeriaToLoad?` `0x14025b20f` and `Scene_ExitToHall` `0x14024cb65`, cleared by `renderStuffToMap?` `0x140229ac6` | 0 |
+| `SCENE_FLAGS[2]` | `0x143a11902` | level transition in progress: set to 1 by `Scene_RequestLevelLoad` `0x14025b20f` and `Scene_ExitToHall` `0x14024cb65`, cleared by `renderStuffToMap?` `0x140229ac6` | 0 |
 
 So in the missile-targeting state the map is a normal campaign map: `CAMPAIGN_MAP = 1`,
 `MAP_DIALOGUE = 0`, `MAP_DETACH = 0`, `SCENE_FLAGS[2] = 0`, no drag element, and
@@ -346,7 +346,7 @@ hide gate.
    `MAP_TARGET_TOOL != 0` (or cancel missile targeting first) instead of hiding the button.
 
 `MAP_DETACH` is the same class of flag: `Escadra_DetachShips` (`0x1402017a0`) ends by calling
-`selectMissileType`, `setMissionBackground_` and `PlayerFleet_UpdatePartStock`, i.e. it
+`selectMissileType`, `setMissionBackground?` and `PlayerFleet_UpdatePartStock`, i.e. it
 refreshes the panels it leaves visible. If the maintainer's rule is "the overlay follows the
 panels", `MAP_DETACH` should go the same way; that is a separate, one-line decision with the
 same evidence.
@@ -355,7 +355,7 @@ same evidence.
 
 Confirmed:
 
-* `MAP_TARGET_TOOL` is written only by the six sites in §3, and read only by `!ClickFunc`
+* `MAP_TARGET_TOOL` is written only by the six sites in §3, and read only by `GUI_ClickFunc`
   (six target-click blocks) and `combatEvents`.
 * The sustaining writer is `Hud_DrawMissileRangeIndicator` (`0x14027c476` / `0x14027c5b7`),
   reached from `handlePauseUnpause` (`0x14022961a`) via `Hud_DrawZoomViewOverlay`
@@ -373,15 +373,15 @@ Confirmed:
 
 Uncertain / not read:
 
-* The exact ancestor name compare of the second `!ClickFunc` target block
+* The exact ancestor name compare of the second `GUI_ClickFunc` target block
   (`0x140132a42`); the other five are `MAP_MAP`, `MAP_ESCADRA`, `MAP_MISSILE`, `MAP_CRAFT`,
   `MAP_RADIOGRAMM`.
 * The semantic names of `+0xe08`, `+0xe40`, `+0xe50` beyond the decompiler's
   `alarm`/`alarmColor`/alarm timing; no struct definition was verified field by field.
 * Whether both `handlePauseUnpause` call sites run on every frame (the `MAP_CHART` one is
   inside the oversized `Gui_RenderElementPass`; only its call window was read).
-* The full body of `VideoTask_RenderMapScene`, `initializeFleetMapGui?`, `Gui_RenderElementPass`
-  and `SomethingWithLevelSerias` was not decompiled; every claim above comes from call/xref
+* The full body of `VideoTask_RenderMapScene`, `GUI_initializeFleetMapGui`, `Gui_RenderElementPass`
+  and `Screen_UpdateLevelSeria` was not decompiled; every claim above comes from call/xref
   evidence and bounded windows.
 * `SCENE_FLAGS[1]` (`0x147fc6fda`) was not identified.
 

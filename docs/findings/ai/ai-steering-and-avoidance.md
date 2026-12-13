@@ -48,7 +48,7 @@ So `F = m * (s * cmd_max * (dir_t + A) - v) * a4 / 10 - (0, 9.82 m)`: a velocity
 
 ## 6. What this does not explain / open
 * **Question "what zeroes `+0x17fc/+0x1800` each tick": nothing new.** `Creature_ResetStatAccumulators` `0x140061e70` (callers `CalculateStats`, `0x140072b90`) writes 8 bytes at `+0x17f0` (covers `+0x17f0..+0x17f7`), `+0x180c`, `+0x17e4/+0x17e8`, and does **not** touch `+0x17fc..+0x1803/+0x1804..+0x180b`. Still no per-tick clearing store known; treat the logged per-tick behaviour as fact.
-* Not read: vtable `+0x1a8` meaning, `FUN_1400457d0` bit 21 and the `+0xd70 == 2` mode, how `AiShipTick` picks the waypoint (`+0xbf0/+0xbf4` writes at `0x140064a8d`, `aiShipDriver` `0x140073d3f`).
+* Not read: vtable `+0x1a8` meaning, `FUN_1400457d0` bit 21 and the `+0xd70 == 2` mode, how `AiShipTick` picks the waypoint (`+0xbf0/+0xbf4` writes at `0x140064a8d`, `AiShip_RunDriver` `0x140073d3f`).
 * Units: velocity and positions are in game units (not Box2D metres); thrust sums are compared with `m * 9.82`, so thrust is in mass-unit x 9.82. A fit against logged AI flights is the only check of the absolute scale.
 
 ## 7. Obstacle radius, node position, and the `+0xc74` flag (2026-10-23, for the simulator's avoidance port) [V: decompile of the functions named]

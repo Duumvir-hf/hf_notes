@@ -31,7 +31,7 @@ fullscreen/Wine/capture setup or inherit the native GUI's stacking and hit tests
 | Ship preview generation | `0x140309ab4` → panel `0x1402fde80` | Ally extra panels run before the original panel call |
 | Ship preview composite | B21 `0x14030915f` → flush `0x140083b50` | Ally composites before original flush; not a universal overlay seam |
 | GUI mutation/input service | `0x14018dbf0` input-task entry | Game-thread callback; conflict with other input hooks |
-| Native clicks | `0x14012f120` ClickFunc entry | Single hook owner; consume only owned names |
+| Native clicks | `0x14012f120` GUI_ClickFunc entry | Single hook owner; consume only owned names |
 
 **Order is part of the contract.** The ordinary text post-flush recipe is
 `original call → mod draw → continuation`. The ship-panel composite is

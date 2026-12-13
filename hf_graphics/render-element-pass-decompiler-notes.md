@@ -1,4 +1,4 @@
-[Index](README.md) · [ClickFunc](click-func.md) · [Element-pass findings](../docs/findings/gui-render/05-gui-render-element-pass.md)
+[Index](README.md) · [GUI_ClickFunc](click-func.md) · [Element-pass findings](../docs/findings/gui-render/05-gui-render-element-pass.md)
 
 Filed **2026-12-11** from the maintainer's `gui_renderelementpass_re_notes.md`
 (workspace root, 2026-12-09). It explains how to read the 30-branch dispatcher

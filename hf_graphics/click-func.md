@@ -1,4 +1,4 @@
-# ClickFunc: the GUI click handler (structure, element names, decompiled branches)
+# GUI_ClickFunc: the GUI click handler (structure, element names, decompiled branches)
 
 The function that decides what an accepted GUI click does. It is huge, and it is where every button, list row and slider reaction lives.
 
@@ -6,20 +6,20 @@ The function that decides what an accepted GUI click does. It is huge, and it is
 | | v1.151 | v1.163 |
 |---|---|---|
 | Entry | `0x1401261d0` | `0x14012f120` |
-| Ghidra name | `!ClickFunc` (a real name; the leading `!` is only how this database shows it) | `!ClickFunc` (current name; old name `FUN_14012f120`) |
+| Ghidra name | `ClickFunc` (the 1.151 database's name) | `GUI_ClickFunc` (current name; before that `!ClickFunc`, and before that `FUN_14012f120`) |
 | Body | `0x1401261d0`-`0x14013435f`, 0xE190 = 57,744 bytes | `0x14012f120`-`0x14013e45f`, 0xF33F = 62,271 bytes |
-| Only caller | `?HandleClick` at `0x140124300` | `?HandleClick` at `0x14012d050` |
+| Only caller | `GUI_HandleClick` at `0x140124300` | `GUI_HandleClick` at `0x14012d050` |
 | String reference | "GL_CLICK_AND_CLOSE" (`0x1403383c8`) at `0x1401262ba` | "GL_CLICK_AND_CLOSE" (`0x140364618`) at `0x14012f207` |
 
-[game] in Ghidra, read-only. Same shape, same caller name and same string, so `FUN_14012f120` is the 1.163 version of `ClickFunc` [code, strong; matched by shape, not a byte-for-byte diff]. The 1.163 function is now named `!ClickFunc` in the database (see [click-func-analysis.md](click-func-analysis.md)).
+[game] in Ghidra, read-only. Same shape, same caller name and same string, so `FUN_14012f120` is the 1.163 version of `ClickFunc` [code, strong; matched by shape, not a byte-for-byte diff]. The 1.163 function is now named `GUI_ClickFunc` in the database; it was `!ClickFunc` before the 2026-12-09 rename (see [click-func-analysis.md](click-func-analysis.md)).
 
 Size [observed, v1.163, read-only Ghidra script]: decompiling `FUN_14012f120` gives **8,589 lines** of C, **538,685 characters**, from a function body of 62,272 addresses. The user had heard "10,000+ lines"; Ghidra's line count depends on decompiler width settings, so this is the same order of magnitude. The decompiler needed its payload limit raised (default fails with "Response buffer size exceeded"); it took about 45 s with max payload 1000 MB.
 
-Source file [game]: the string xref shows Gui.cpp's `__FILE__` string (`0x140363628`) is referenced from `FUN_14012f120` (`0x14012f120`), so ClickFunc lives in Gui.cpp. See [source-file-names.md](../docs/findings/engine/source-file-names.md).
+Source file [game]: the string xref shows Gui.cpp's `__FILE__` string (`0x140363628`) is referenced from `FUN_14012f120` (`0x14012f120`), so GUI_ClickFunc lives in Gui.cpp. See [source-file-names.md](../docs/findings/engine/source-file-names.md).
 
 How to decompile a huge function through the Ghidra MCP [observed that it worked]: scripting enabled with `GHIDRA_MCP_ALLOW_SCRIPTS=1` when starting Ghidra, then a Java script with `DecompileOptions.setMaxPayloadMBytes(1000)` and `DecompInterface.setOptions`.
 
-## Structure (measured 2026-10-14, v1.163 FUN_14012f120 = ClickFunc)
+## Structure (measured 2026-10-14, v1.163 FUN_14012f120 = GUI_ClickFunc)
 All [game], from a read-only Ghidra script.
 
 | Measure | Value |
@@ -45,7 +45,7 @@ Most-called callees (names in `?` are Ghidra database names, a [guess] about mea
 | `0x140015390` | copyIntoEscadraName? | 103 |
 | `0x1401a9170` | FindGuiElement | 89 |
 | `0x1400530e0` | diffArrayDivBy24 | 73 |
-| `0x1402e30e0` | playSFXSound? | 60 (the sound hook of the probe) |
+| `0x1402e30e0` | playSFXSound | 60 (the sound hook of the probe) |
 | `0x140049e00` | FUN_140049e00 | 52 |
 | `0x14033659a` | memcmp | 42 |
 | `0x140023940` | escadraStringToStr? | 40 |
@@ -59,7 +59,7 @@ Interpretation [code, from the numbers above]: this is one huge chain of indepen
 `hf_probe` hooks its entry (26 stolen bytes) and logs `CLICK` lines. Arguments: RCX = ctx, RDX = `gui*`, R8D = button, XMM3 = `[gui+0xa80]` as a float (not R9; see [click-func-analysis.md](click-func-analysis.md)). The GUI element name is at `gui+0xa40`, its class string at `+0x8`, the fx/distortion name at `+0xad8`. Verified detail is in [ui-events-and-screens.md](ui-events-and-screens.md); not copied here.
 
 ## Element-name catalog
-The GUI element names that `ClickFunc` compares a clicked element against: 252 unique names from 256 compare calls, in [clickfunc-elements.tsv](../docs/data/rendering/clickfunc-elements.tsv) (columns: group by name prefix, address of the first test, name, number of `CLICK` lines that carried it, mod idea). It is a **lower bound**, not the full list of clickable elements.
+The GUI element names that `GUI_ClickFunc` compares a clicked element against: 252 unique names from 256 compare calls, in [clickfunc-elements.tsv](../docs/data/rendering/clickfunc-elements.tsv) (columns: group by name prefix, address of the first test, name, number of `CLICK` lines that carried it, mod idea). It is a **lower bound**, not the full list of clickable elements.
 
 **Method [code]:** a read-only Ghidra script collected every call to `stringCompLengthAndContent` (`0x140004a70`) in `FUN_14012f120` and took the string literal found within 10 instructions before the call as the compared name. A literal is paired with the nearest preceding string reference, so a few pairings could be wrong; not hand-verified per entry [guess about accuracy]. Groups are by prefix, not by verified screen [guess]. Names tested twice or more carry `(xN)` in the table (`ED_SHPWRK_EXIT` x3, `KEY_SPACE` x2, `KEY_ESC` x2). One test at `0x140135d75` had no readable string nearby and is listed as `<none>`.
 
@@ -115,7 +115,7 @@ if (stringCompLengthAndContent(name, "BUY_BUY")) {
         FUN_1400ba3a0(Get_Profile?(), price * delta, 0);   // gold change
         sound = "sold_01"; volume = 0x41c80000;        // 25.0f
     }
-    playSFXSound?(0xb, sound, GlobalNode?, volume);
+    playSFXSound(0xb, sound, GlobalNode?, volume);
     <gui virtual +0x48>();
     supplyRoom();
     free(buf);
@@ -176,14 +176,14 @@ Interpretation [guess from names]: mission-planning fuel-load presets for a stri
 * Whether other callers appear in 1.163 through indirect calls (only the static caller is known).
 
 ## Added 2026-10-16 (from `hf_ally`) [code + game]
-* **The caller ignores the return value**: `GUI::_HandleClick` `0x14012d050` ends with `ClickFunc(...); return 1`, so an entry hook can skip the original (return early) without side effects. A working trampoline and the byte layout: [../rendering/gui-elements.md](gui-elements.md).
+* **The caller ignores the return value**: `GUI_HandleClick` `0x14012d050` ends with `GUI_ClickFunc(...); return 1`, so an entry hook can skip the original (return early) without side effects. A working trampoline and the byte layout: [../rendering/gui-elements.md](gui-elements.md).
 * **Branches seen**: `PRECOMBAT_OK` (string reference at `0x140138250`) calls `precombatOk` `0x1402d89c0`; `ORDER_SELECT` (`0x140137f87`) and `ORDER_SELECT2` (`0x140137fe4`) write `ship +0xd70 = gui +0xc00` (the chosen role value 1 / 2 / 3) and call `orderSelect1` `0x1401e82f0`, which rebuilds the menu; `AMMO_SELECT` / `AMMO_SELECT2` have the same pattern (string references at `0x140137cde`, `0x140137e27`).
-* **One physical click reaches `ClickFunc` twice** (same element, same button, a few ms apart) [observed in the `hf_ally` and `gui_inspect` logs; press plus release is a guess].
+* **One physical click reaches `GUI_ClickFunc` twice** (same element, same button, a few ms apart) [observed in the `hf_ally` and `gui_inspect` logs; press plus release is a guess].
 * **`gui_inspect`** (`hf_ally`): logs the whole GUI element list on every click and when the ammo selector is rebuilt; useful to find the element names a screen carries: [GUI capture](../docs/data/rendering/gui-dump-precombat-ammo-2026-10-16.txt).
 
 
 ## Update 2026-10-26
-The local ClickFunc analysis workspace was reviewed and its verified parts applied to Ghidra: corrections to this page (the 4th argument is a float in XMM3, the element name is a `std::string`, the function does decompile, `HELLO_OMAR_1` is not an element) and the identified helpers are in [click-func-analysis.md](click-func-analysis.md).
+The local GUI_ClickFunc analysis workspace was reviewed and its verified parts applied to Ghidra: corrections to this page (the 4th argument is a float in XMM3, the element name is a `std::string`, the function does decompile, `HELLO_OMAR_1` is not an element) and the identified helpers are in [click-func-analysis.md](click-func-analysis.md).
 ## Current guidance
 
 > Consolidated into `hf_graphics`; see [current calling rules](calling-guide.md).

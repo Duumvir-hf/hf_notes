@@ -5,11 +5,11 @@ Work-list item 5 ([../../data/ghidra-miner-worklist-2026-10-20.md](../../ghidra/
 | field | meaning | values seen |
 |---|---|---|
 | `+0xbd4` (byte) | AI flag | 1 = AI-run (constructor default), 0 = player-controlled (`Profile_SetControlledShip`) |
-| `+0xbd8` (int) | kind | **1** ship (constructor default); **2** ground-defence creature (`createGroundDefenseCreatures` 0x140004fff): `aiShipDriver` returns at once, no AI; **3** a launched missile / aircraft body (`FireMissile??` 0x140005a93): moves toward its target point and waits if another AI creature is within 100 |
-| `+0xbdc` (int) | behaviour state, switched by `aiShipDriver` 0x1400739c0 | see next table |
+| `+0xbd8` (int) | kind | **1** ship (constructor default); **2** ground-defence creature (`createGroundDefenseCreatures` 0x140004fff): `AiShip_RunDriver` returns at once, no AI; **3** a launched missile / aircraft body (`FireMissile??` 0x140005a93): moves toward its target point and waits if another AI creature is within 100 |
+| `+0xbdc` (int) | behaviour state, switched by `AiShip_RunDriver` 0x1400739c0 | see next table |
 | `+0xd70` (int) | role: 1 = flagship / controlled, 2 = bombing role (strike runs), 0 = normal | [prior] |
 
-## `+0xbdc` state table, from `aiShipDriver` 0x1400739c0 [code]
+## `+0xbdc` state table, from `AiShip_RunDriver` 0x1400739c0 [code]
 | state | what the driver does | set by |
 |---|---|---|
 | 0 | idle / hold: points the move target at the root part's position (`+0x20c`) and runs `AiShip_SteerController` 0x14006cb30 (follow/hold, **no weapon controller**) | re-derive: no target links |
@@ -19,7 +19,7 @@ Work-list item 5 ([../../data/ghidra-miner-worklist-2026-10-20.md](../../ghidra/
 | 4 | **go to the arena edge**: move target = the creature's own x (`+0x1840`) and y = `_DAT_143a1c374 - 100` (the arena edge), then `AiShip_SteerController` | `mainDialogWithChoices` 0x1400b06f2 and `FUN_1400b1440` 0x1400b5194 (dialog / cinematic events) [guess: "ship leaves"] |
 | 5 | driver does nothing (returns 1) | `MakeGlobal` wrapper 0x140266036 and `somethingHireShips?` 0x140266794: ships created for the hire / port screens [guess: parked] |
 | 6 | removed / dead: `ShipStatusCheck` and the AI list skip it ([ship-removal-and-battle-result.md](../ships/ship-removal-and-battle-result.md)) | `FUN_14020ef30` extraction path, kill path |
-| 7 | **alarm / no valid targets**: plays `alarm_01` (louder with mass, `+0x15b8 / 1e7`), sets an 8-slot array to 1, then behaves like state 0 (hold) | `aiShipDriver` itself, see below |
+| 7 | **alarm / no valid targets**: plays `alarm_01` (louder with mass, `+0x15b8 / 1e7`), sets an 8-slot array to 1, then behaves like state 0 (hold) | `AiShip_RunDriver` itself, see below |
 
 **Re-derive step** (every tick unless the state is 2 or 4..7, or the state is 6): `ShipStatusCheck`; return if the creature's own `+0x48 == 0`; then, if the prize-safe byte `+0xc19` is clear or the global `DAT_147fc75b0` is 0, call the target choice `FUN_140078b40`, relink `+0xb10` (a target position / escadra link), and set state 1 if either target link `+0xb00` / `+0xb18` is set, else 0. If the prize-safe mode is on (`+0xc19` set and `DAT_147fc75b0 != 0`), the driver first scans the enemy side vector `0x143faa5f0..` for any ship with thrust (`+0x1604 != 0`) that is not itself prize-safe; if there is one it re-picks, **if there is none it sets state 7** (all remaining enemies are disabled prizes: the AI stops). The mode `+0xbd8 == 2` returns early, `== 3` takes the "move and wait" path.
 

@@ -24,7 +24,7 @@ Both versions carry logdot's header comment: *"Spawns a projectile based on ammo
 * **1.163 extra:** `DAT_147fc6fd4` (the second flag besides `BOOL_147eed9ae` in 1.151) divides the flash size by 1.5, and the first branch (case 5) also calls `Random_Int(1,4)` when `param_8 == 0`.
 
 ## How a cannon shell is set up (`Body::BulletImpact__`, 1.151 `0x140050300`, 1.163 `0x140052a80`) [code]
-Called by `FireShell` for every plain shell (cases 5 to 40) right after `CreateShell_`. Parameters (logdot's names where given): the shell body, the `Ammo` entry, the owner creature, the owner tag, the firing
+Called by `FireShell` for every plain shell (cases 5 to 40) right after `CreateShell`. Parameters (logdot's names where given): the shell body, the `Ammo` entry, the owner creature, the owner tag, the firing
 body, the root body, the fire direction, a speed factor (1.0), `is_local_player`, `flash_power`, **`health`**, `shake_power`, a spread (`param_13`) and the fire power. What it sets:
 
 * **Lifetime in 1.151:** `timeToLive = desowningTime = 10.0`, but `1.0` if the ammo has `penetrativePower` (AP shells fly for one second), `3.0` for index 10 (57mm) and `2.0` for index 5 (37mm).

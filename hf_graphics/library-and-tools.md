@@ -66,7 +66,7 @@ Every DLL statically linking this crate still has its **own globals**. A local
 Concrete conflicts already exist:
 
 - ally and tacnet guest both patch `0x14029a8c1`;
-- ally and probe can both patch ClickFunc `0x14012f120`;
+- ally and probe can both patch GUI_ClickFunc `0x14012f120`;
 - QoL elevation, draw-test and probe can use editor seam `0x140303fb4`;
 - ally and voice can want input entry `0x14018dbf0`.
 

@@ -16,11 +16,11 @@ come from the parent's 2026-12-09 reconciliation ([04](../04-draw-order-and-symp
 
 | address | function (body) | method | result |
 |---|---|---|---|
-| `0x1401e2300` | `initializeFleetMapGui?` (0x2785) | `disassemble_function`, targeted windows + offset scan | `MAPMODE_FLEET` and the knob children: creation, identifiers, attach, sprites, stages |
+| `0x1401e2300` | `GUI_initializeFleetMapGui` (0x2785) | `disassemble_function`, targeted windows + offset scan | `MAPMODE_FLEET` and the knob children: creation, identifiers, attach, sprites, stages |
 | `0x14012b230` | `Panel_Constructor` (0x4d) | disassemble | `MAPMODE_FLEET` is a `Panel`: vtable `0x140362098`, allocation `0xe98` |
 | `0x140167310` | `Panel_Draw` (`Panel` vtable `+0x238`) | disassemble | draws the panel **label text** only |
 | `0x140202e30` | `Gui_CreateStdChild` (0x110) | decompile | 5x5 `gui_std` child; no sprite, no stage |
-| `0x14001be50` | `SetBackground_` (0x10c) | decompile | appends/inserts a new `Sprite` into `+0x8c0`; returns it |
+| `0x14001be50` | `Body_AddSprite` (0x10c) | decompile | appends/inserts a new `Sprite` into `+0x8c0`; returns it |
 | `0x1402dfc60` | `Sprite_InitDefaultFields` | decompile | every default a fresh sprite starts with |
 | `0x14002d7b0` | `Body_UpdateHudMarkers` (0x5e2) | decompile | **builds one type-2 HUD marker per sprite, per frame** |
 | `0x1402e2170` / `0x1402e21e0` / `0x1402e2190` | `Hud_MarkerInitType1` / `Type2` / `Type4` | decompile | marker descriptor layout |
@@ -33,14 +33,14 @@ come from the parent's 2026-12-09 reconciliation ([04](../04-draw-order-and-symp
 | `0x140033b00` / `0x140033ac0` | `Body_GetInheritedStage` / `_LightShift` | disassemble | stage and opacity accumulate up the master chain |
 | `0x140052a10` | `Gui_SetSpriteAnimation` | decompile | swap one sprite's resource by index |
 | `0x1401a9170` | `FindGuiElement` | decompile | active-only, sorted, `StrCmp` on `+0xa40` |
-| `0x140159440` | `variousRadioIRSTPanels?` | instruction scan (`+0x8c8`) | rotates **every** sprite of the knob element |
-| `0x1402e8d40`..`0x1402e8dcf` | `setupVideoTask?` | disassemble | builds the two runtime quads `0x14800efb0` / `0x14800efc0` |
+| `0x140159440` | `GUI_WheelFunc` | instruction scan (`+0x8c8`) | rotates **every** sprite of the knob element |
+| `0x1402e8d40`..`0x1402e8dcf` | `VideoTask_Constructor` | disassemble | builds the two runtime quads `0x14800efb0` / `0x14800efc0` |
 | `0x1400839d0` | `RenderTarget_Create` | decompile | those quads wrap render targets, not `.res` animations |
 | `0x14030d9b5` | inside `VideoTask_RenderMapScene` | disassemble | the `MAPMODE_FLEET` post-post composite |
 
-Not decompiled, by rule: `Gui_RenderElementPass` `0x14014f370`, `initializeFleetMapGui?`
-`0x1401e2300`, `setupPropsSecondaryMapModes` `0x140146840`, `!ClickFunc` `0x14012f120`,
-`SomethingWithLevelSerias` `0x1402ac970`.
+Not decompiled, by rule: `Gui_RenderElementPass` `0x14014f370`, `GUI_initializeFleetMapGui`
+`0x1401e2300`, `setupPropsSecondaryMapModes` `0x140146840`, `GUI_ClickFunc` `0x14012f120`,
+`Screen_UpdateLevelSeria` `0x1402ac970`.
 
 ---
 
@@ -48,8 +48,8 @@ Not decompiled, by rule: `Gui_RenderElementPass` `0x14014f370`, `initializeFleet
 
 ### 1.1 `MAPMODE_FLEET` is a `Panel`, and its stage is never set
 
-`initializeFleetMapGui?` allocates `0xe98` bytes at `0x1401e2f03` and runs
-`Panel_Constructor` `0x14012b230`, which is `GUI_2` (`0x14012a910`) plus the vtable write
+`GUI_initializeFleetMapGui` allocates `0xe98` bytes at `0x1401e2f03` and runs
+`Panel_Constructor` `0x14012b230`, which is `GUI_DefaultConstructor` (`0x14012a910`) plus the vtable write
 `0x140362098` (`Panel`) and a `Panel`-only field init. The 12-argument initializer is called
 at `0x1401e2f7d` with:
 
@@ -73,12 +73,12 @@ Three backgrounds are added to the same element:
 | `0x1401e3090` | `2` | built string `"fleet_panel_01"` or `_04` (`0x1403c0e1c == 2` swaps the tail) | `338.0` / `2.0` |
 | `0x1401e3198` | `0` | `"fleet_panel_04"` (`0x14036db50`) | `-109.0` / `230.0` |
 
-(`SetBackground_`'s non-append path assumes `index <= size` — it copies `end[-1]` to `end`,
+(`Body_AddSprite`'s non-append path assumes `index <= size` — it copies `end[-1]` to `end`,
 bumps `end`, then `memmove`s — so the `index = 2` call either found two entries already
 present or went through the capacity-growth helper `VectorStride8_InsertValueMemmove`.
 Which of the two happened was not traced; for mod code only `-1` is safe, see §6.)
 
-**No write of `+0x8d8` for this element exists in `initializeFleetMapGui?`.** I scanned
+**No write of `+0x8d8` for this element exists in `GUI_initializeFleetMapGui`.** I scanned
 every `[r* + 0x8d8]` write in the function: the only values it sets are `0x3f` (three
 elements, one of them `MAPMODE_SHADOW` with `+0x8f8 = 0.75`), `0x40` (one), `0x2` (four),
 `0x3`, `0x41` and `0xfffffffc` (seven). `MAPMODE_FLEET` keeps the constructor default, and
@@ -97,11 +97,11 @@ MAPMODE_FLEET` (the element created at `0x1401e2f1f`):
 | step | `MAPMODE_FUEL_HANDLE` | `MAPMODE_MISSILE_TYPE_SELECT` |
 |---|---|---|
 | identifier | `0x140365a78` `"MAPMODE_FUEL_HANDLE"` | `0x140365a90` `"MAPMODE_MISSILE_TYPE_SELECT"` |
-| allocate `0xe70` + `GUI_2` | `0x1401e468a` / `0x1401e46a3` | `0x1401e47b5` / `0x1401e47ce` |
+| allocate `0xe70` + `GUI_DefaultConstructor` | `0x1401e468a` / `0x1401e46a3` | `0x1401e47b5` / `0x1401e47ce` |
 | attach to parent (`RBX` vtable `+0x50` = `Add` `0x140019ab0`) | `0x1401e46bf` | `0x1401e47ea` |
 | 12-arg initializer | `0x1401e4721`, x `359.0` (`0x140372564`), y `-51.0` (`0x140372764`), 72x72 (`0x140354848`) | `0x1401e4844`, x `-433.0` (`0x1403728c8`), y `105.0` (`0x14035de78`), 72x72 |
-| shadow sprite | `SetBackground_(el, 0, "radio_switch_01_sh", -1.0f, 0, -1)` at `0x1401e4744`; then `+0x58 += 5.0` (`XMM8`) and `+0x5c += 10.0` (`0x140352818`) at `0x1401e4753` / `0x1401e4769` | `0x1401e4867`..`0x1401e4884` |
-| knob sprite | `SetBackground_(el, 0, "radio_switch_01", -1.0f, 0, -1)` at `0x1401e478b` | `0x1401e48a6` |
+| shadow sprite | `Body_AddSprite(el, 0, "radio_switch_01_sh", -1.0f, 0, -1)` at `0x1401e4744`; then `+0x58 += 5.0` (`XMM8`) and `+0x5c += 10.0` (`0x140352818`) at `0x1401e4753` / `0x1401e4769` | `0x1401e4867`..`0x1401e4884` |
+| knob sprite | `Body_AddSprite(el, 0, "radio_switch_01", -1.0f, 0, -1)` at `0x1401e478b` | `0x1401e48a6` |
 | load + reset strings | `vtable +0x88` `0x1401e4796`, `0x14015cc30` `0x1401e479f` | `0x1401e48b1` / `0x1401e48ba` |
 | flag | `+0xa3b = 1` `0x1401e47a4` | `+0xa3b = 1` `0x1401e48bf` |
 | stage | `+0x8d8 = 2` `0x1401e47ab` | `+0x8d8 = 2` `0x1401e48c6` |
@@ -109,7 +109,7 @@ MAPMODE_FLEET` (the element created at `0x1401e2f1f`):
 So the native knob stack is exactly two sprites on one `Gui` child: the
 `radio_switch_01_sh` silhouette offset `(+5, +10)`, and `radio_switch_01` itself.
 
-**Slot order, and a correction to the earlier note.** Both `SetBackground_` calls pass
+**Slot order, and a correction to the earlier note.** Both `Body_AddSprite` calls pass
 `index = 0` (`XOR EDX,EDX` at `0x1401e473f` and `0x1401e4786`), not `-1`. On an empty vector
 the first call appends; the second is a genuine insert at slot 0
 (`VectorStride8_InsertValueMemmove` `0x140006270` memmoves the old element to slot 1). The
@@ -150,7 +150,7 @@ stage 2), `MAPMODE_THRUST_SLIDER` (a `Slider`, `0x1401e462d`), and the panel's o
 14030da75  CALL D3DEngine_FlushAndRestoreDefaultShader
 ```
 
-`[0x14800efc0]` is written in `setupVideoTask?` at `0x1402e8daf`: it is a
+`[0x14800efc0]` is written in `VideoTask_Constructor` at `0x1402e8daf`: it is a
 `GfxQuad_Constructor` (`0x140171d50`) wrapping the result of HGE vtable `+0x300` ->
 `RenderTarget_Create` `0x1400839d0` (a 0x60-byte `RenderTarget : TextureSingle`). The two
 built quads `0x14800efb0` / `0x14800efc0` are the frame's render-target composites; the
@@ -170,11 +170,11 @@ its sprite/child state.
 ### 2.1 Layout and writer
 
 `Body+0x8c0` begin, `+0x8c8` end, `+0x8d0` capacity end; element = `Sprite*`, stride 8.
-`SetBackground_` `0x14001be50` is the only creator:
+`Body_AddSprite` `0x14001be50` is the only creator:
 
 ```text
 sprite = New(0x1a8); Sprite_ConstructorDefault(sprite, body->field_0x40)
-setBodyOwnerString(sprite, name, asFileName)      ; 0x1402e2030, loads the Animation
+Sprite_SetAnimationName(sprite, name, asFileName)      ; 0x1402e2030, loads the Animation
 *(u32*)(sprite + 0x114) = index                   ; "joints+4" in Ghidra's struct
 Hud_MarkerSetTextFields(sprite, float)            ; 0x1402e21b0 -> sprite+0xdc
 index == -1 ? push_back : insert_at(index)        ; returns sprite in RAX
@@ -290,7 +290,7 @@ So `Body+0x954` is uploaded, **per marker body, right before that body's markers
 drawn**, into `floatParam1` of the two map HUD shaders `0x143a13a20` and `0x143a13a30`.
 `Body_InitDefaultFields` writes `1.0` at `0x140049b43`; the GUI builders that care write
 `0.0` (`Gui_ShowCursorTooltip` `0x1401c5c9d`, `Gui_ShowHelpIcon` `0x1401ff1ac`) or `0.5`
-(`Dialog_BuildBriefingPanel`, `Radio_BuildContactMessage`). `changeMapStateOnClick?` also
+(`Dialog_BuildBriefingPanel`, `Radio_BuildContactMessage`). `MapMode_BindCargoPanel` also
 writes `+0x954` at `0x140270641` / `0x1402707aa` (element not identified).
 
 This is why `hf-ccu`'s stage detour resets `floatParam1` to `0.0` before submitting seam
@@ -341,18 +341,18 @@ post. **That is the whole native answer.**
 
 | option | mechanism | inherits lighting | inherits stage/layer | inherits visibility | inherits destruction | verdict |
 |---|---|---|---|---|---|---|
-| **a. append a sprite** | `SetBackground_(element, idx, name, -1.0f, 0, -1)` -> `+0x8c0` | yes (same body, same marker) | yes (element's layer; `sprite+0x114` can shift it) | yes (`+0x48`, `+0x8f8`, `+0x98c`) | yes (body dtor frees the vector) | **recommended for art on an element that is itself drawn** |
-| **b. native child `Gui`** | `Gui_CreateStdChild` `0x140202e30`, or `New(0xe70)`+`GUI_2` `0x14012a910`+parent `vtable+0x50`+12-arg init; set `+0x8d8` yourself | yes (child of the same body; own `+0x954` default 0) | yes, **plus its own** `+0x8d8` (parent's stage is 0 here, so set 2 to match the knobs) | yes (parent opacity chain, parent active gate) | yes (parent death kills children; `KillAndQueueDead` `0x1402805e0`) | **recommended when the art must not touch a vanilla element** |
+| **a. append a sprite** | `Body_AddSprite(element, idx, name, -1.0f, 0, -1)` -> `+0x8c0` | yes (same body, same marker) | yes (element's layer; `sprite+0x114` can shift it) | yes (`+0x48`, `+0x8f8`, `+0x98c`) | yes (body dtor frees the vector) | **recommended for art on an element that is itself drawn** |
+| **b. native child `Gui`** | `Gui_CreateStdChild` `0x140202e30`, or `New(0xe70)`+`GUI_DefaultConstructor` `0x14012a910`+parent `vtable+0x50`+12-arg init; set `+0x8d8` yourself | yes (child of the same body; own `+0x954` default 0) | yes, **plus its own** `+0x8d8` (parent's stage is 0 here, so set 2 to match the knobs) | yes (parent opacity chain, parent active gate) | yes (parent death kills children; `KillAndQueueDead` `0x1402805e0`) | **recommended when the art must not touch a vanilla element** |
 | **c. swap an existing sprite's art** | `Gui_SetSpriteAnimation(element, name, index, false, 0.0f)` `0x140052a10` | yes (identical) | yes | yes | n/a | good for *replacing* vanilla knob/button art, not for adding |
 | **d. hook the element's draw** | detour `vtable+0x350` / `+0x238` | no (you own the submission) | no | no | no | **not needed**; the only per-element content dispatch (`Gui_RenderElementPass`) has no branch for these identifiers (`MAPMODE_FLEET`, `MAPMODE_FUEL_HANDLE`, `MAPMODE_MISSILE_TYPE_SELECT` are all absent from its switch) |
 
 Notes per option:
 
-* **(a)** `SetBackground_` *appends*, so call it once per element build and keep the
+* **(a)** `Body_AddSprite` *appends*, so call it once per element build and keep the
   returned `Sprite*` for later `Gui_SetSpriteAnimation`/field edits. A second call is a
   second sprite (two copies, shimmer). Position is body-local: write `sprite+0x58` /
   `+0x5c` exactly as the native shadow does.
-  **Side effect:** `variousRadioIRSTPanels?` `0x140159440` rotates *every* sprite of
+  **Side effect:** `GUI_WheelFunc` `0x140159440` rotates *every* sprite of
   `MAPMODE_FUEL_HANDLE` / `MAPMODE_MISSILE_TYPE_SELECT` (it walks `+0x8c0..+0x8c8` and adds
   to `sprite+0x60`). Art appended to the knob element turns with the vanilla knob — good for
   a knob face, bad for a fixed plate. Append to a *different* element of the same panel if
@@ -365,7 +365,7 @@ Notes per option:
 * **(c)** Reuses the vanilla slots: slot 0 is `radio_switch_01` and slot 1 its shadow
   (see §1.2). Swapping slot 0 changes the visible knob; the shadow keeps its `(+5,+10)`
   offset in slot 1. The call also does a
-  `SpriteLoad_`, so a missing resource leaves the sprite blank rather than crashing.
+  `Sprite_Load`, so a missing resource leaves the sprite blank rather than crashing.
 * **(d)** Not just unnecessary but wrong: `Gui_RenderElementPass` is an identifier switch and
   the three identifiers have no branch. Detouring `Panel_Draw` (`+0x238`) only replaces the
   panel's label text, not its art.
@@ -398,22 +398,22 @@ Two equivalent shapes; pick by whether the art should turn with the vanilla knob
 ```text
 parent = FindGuiElement("MAPMODE_FLEET")        ; 0x1401a9170, verify +0x48 >= 2
 child  = New(0xe70)                             ; 0x140334094
-         GUI_2(child, 0)                        ; 0x14012a910
+         GUI_DefaultConstructor(child, 0)                        ; 0x14012a910
          parent->vtable[+0x50](parent, child, 0, 0)      ; 0x140019ab0 = Node::Add
          child->vtable[+0x2c0](child, "CCU_KNOB_L", x, y, 72.0f, 72.0f,
                                text, "gui_std", "gui_std_focus", "gui_std_click",
                                "flash_large_shadow", 1.0f)   ; 12 args, see 03
          ; or, if a 5x5 gui_std child is enough:
          ; Gui_CreateStdChild(parent, "CCU_KNOB_L", x, y)  0x140202e30 (4 args, no stack)
-shadow = SetBackground_(child, 0, "radio_switch_01_sh", -1.0f, 0, -1)   ; 0x14001be50
+shadow = Body_AddSprite(child, 0, "radio_switch_01_sh", -1.0f, 0, -1)   ; 0x14001be50
          shadow->+0x58 += 5.0f ; shadow->+0x5c += 10.0f
-         SetBackground_(child, 0, "radio_switch_01", -1.0f, 0, -1)
+         Body_AddSprite(child, 0, "radio_switch_01", -1.0f, 0, -1)
          child->vtable[+0x88](child)            ; 0x140163110 GUI::Load
          resetGuiStrings(child)                 ; 0x14015cc30
          child->+0x8d8 = 2                      ; same layer as the vanilla knobs
 ```
 
-`SetBackground_` takes **6** arguments: `RCX body`, `EDX index`, `R8 name`,
+`Body_AddSprite` takes **6** arguments: `RCX body`, `EDX index`, `R8 name`,
 `XMM3 -1.0f`, `[rsp+0x20] u8 asFileName = 0`, `[rsp+0x28] i32 insert = -1`. Passing five
 lets the insert index come from stale stack (see 03).
 
@@ -426,7 +426,7 @@ it: a mixture of the two conventions is the only thing that changes the look.
 
 ```text
 el = FindGuiElement("MAPMODE_FUEL_HANDLE")      ; or MAPMODE_MISSILE_TYPE_SELECT
-s  = SetBackground_(el, -1, "<art>", -1.0f, 0, -1)
+s  = Body_AddSprite(el, -1, "<art>", -1.0f, 0, -1)
 s->+0x58 = <body-local x> ; s->+0x5c = <body-local y> ; s->+0x124 = alpha if needed
 el->vtable[+0x88](el)                            ; reload once
 ```
@@ -478,14 +478,14 @@ not a proven route.
 
 | risk | mechanism | mitigation |
 |---|---|---|
-| duplicate sprites | `SetBackground_` allocates a new `Sprite` every call, including `insert = -1` | call once per element build; keep the returned pointer; re-use via `Gui_SetSpriteAnimation` `0x140052a10` |
+| duplicate sprites | `Body_AddSprite` allocates a new `Sprite` every call, including `insert = -1` | call once per element build; keep the returned pointer; re-use via `Gui_SetSpriteAnimation` `0x140052a10` |
 | vector corruption on insert | `index != -1` path does `end[-1]` copy + `memmove` and assumes `index <= size` | only use `-1`, or clamp against `(+0x8c8 - +0x8c0)/8` |
 | stale element pointer | rebuild destroys the element and its children; `FindGuiElement` skips inactive | re-find every use; never cache across a rebuild |
 | child outlives its parent | a hidden child (`+0x48 = 0`) is skipped by `KillAndQueueDead` `0x1402805e0` | do not hide a mod child that must die with the parent, or re-show it before the parent dies |
-| art rotated unexpectedly | `variousRadioIRSTPanels?` `0x140159440` rotates all sprites of the knob elements | attach to a non-knob element, or accept the rotation |
+| art rotated unexpectedly | `GUI_WheelFunc` `0x140159440` rotates all sprites of the knob elements | attach to a non-knob element, or accept the rotation |
 | art not drawn at all | inherited layer below `0x28` (no loop) or `sprite+0x128 == 0` | keep the element's stage as the vanilla siblings have it (2 here); leave sprite opacity at 1.0 |
 | shared resource tint | `Sprite_PrepareRenderQuad` writes colour/ambient into the shared `Animation` object on every draw | save/restore `sprite+0x118..+0x124` if tinting a *shared* animation (CCU does this today for `radio_switch_01`) |
-| wrong resource | `setBodyOwnerString` stores a null animation handle at `+0x78` if the name is unknown; `Sprite_PrepareRenderQuad` then draws nothing | check `sprite+0x78` after `GUI::Load` |
+| wrong resource | `Sprite_SetAnimationName` stores a null animation handle at `+0x78` if the name is unknown; `Sprite_PrepareRenderQuad` then draws nothing | check `sprite+0x78` after `GUI::Load` |
 
 Nothing here needs `Body_ConfigureGuiShell` to be called from a Patchy callback. If the
 12-argument initializer is needed, call it from a normal `extern "win64"` function pointer
@@ -521,11 +521,11 @@ Confirmed `[code]`:
 8. The `MAPMODE_FLEET` post-post block (`0x14030d9b5`) draws **one built quad**
    `[0x14800efc0]` (a `RenderTarget_Create` result wrapped by `GfxQuad_Constructor`) plus
    `displayShortage` `0x1402f84d0`; it does not walk sprites or children.
-9. `SetBackground_` `0x14001be50` appends/inserts into `+0x8c0`, writes the index to
+9. `Body_AddSprite` `0x14001be50` appends/inserts into `+0x8c0`, writes the index to
    `sprite+0x114`, and returns the `Sprite*`.
 10. `Gui_CreateStdChild` `0x140202e30` creates a 5x5 `gui_std` child with **no sprite and no
     stage**, attached through the parent's `vtable+0x50`.
-11. `variousRadioIRSTPanels?` `0x140159440` iterates the whole sprite vector of the knob
+11. `GUI_WheelFunc` `0x140159440` iterates the whole sprite vector of the knob
     elements (writes `sprite+0x60`).
 
 Uncertain / not read:
@@ -556,7 +556,7 @@ Recorded only; nothing applied.
 | address | current | suggestion | evidence |
 |---|---|---|---|
 | `0x14030d9b5` region | none | `MapScene_DrawFleetPanelComposite` | `FindGuiElement("MAPMODE_FLEET")` + one built quad + `displayShortage` |
-| `0x14800efc0` | `DAT_14800efc0` | `g_pFleetPanelQuad` | written in `setupVideoTask?` `0x1402e8daf` from `GfxQuad_Constructor` over `RenderTarget_Create` |
+| `0x14800efc0` | `DAT_14800efc0` | `g_pFleetPanelQuad` | written in `VideoTask_Constructor` `0x1402e8daf` from `GfxQuad_Constructor` over `RenderTarget_Create` |
 | `0x1402e0a20` | `Hud_DrawChildMarkerFiltered` | `Hud_RenderSpriteMarker` | draws `body->sprites[index]`; "child" is misleading |
 | `0x1402e11f0` | `Hud_MarkerType2Render` | `Hud_RenderSpriteMarkerDirect` | same data as above, submits through `HGE` inline |
 | `0x14002d7b0` | `Body_UpdateHudMarkers` | keep; plate "one type-2 marker per sprite" | decompiled body |
@@ -586,5 +586,5 @@ Two corrections to existing pages:
    `0.0`/`0.5`/`1.0` are written during normal map play.
 4. Whether `Panel_Draw` `0x140167310` is reached for `MAPMODE_FLEET` at all (it would need
    a marker in a drawn layer).
-5. `variousRadioIRSTPanels?`'s exact per-element sprite loop for the two knob identifiers
+5. `GUI_WheelFunc`'s exact per-element sprite loop for the two knob identifiers
    (the `+0x8c8` reads are there; the per-element branch was not disassembled).

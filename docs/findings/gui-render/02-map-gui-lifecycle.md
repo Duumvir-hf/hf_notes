@@ -21,7 +21,7 @@ Status: **complete for the lifecycle core**; the per-element property pass
 
 | address | function | method | result |
 |---|---|---|---|
-| `0x1401e2300` | `initializeFleetMapGui?` | call scan + instruction scans (10,113 B body; not decompiled) | builds ~50 elements, no destroy calls, no idempotence guard |
+| `0x1401e2300` | `GUI_initializeFleetMapGui` | call scan + instruction scans (10,113 B body; not decompiled) | builds ~50 elements, no destroy calls, no idempotence guard |
 | `0x1401bc500` | `Gui_ApplyMissionShipMapMode` | decompile + disassembly | toggles sprite stage, `+0xc7d`, calls strike-group builder |
 | `0x1401bc600` | `Gui_ResetButtonDefaults` | decompile | resets 4 global toggle buttons and 3 globals |
 | `0x14012db80` | `Gui_SetupPropsSecondaryMapModes` | decompile | 16-byte thunk to the 35 KB pass |
@@ -55,7 +55,7 @@ Status: **complete for the lifecycle core**; the per-element property pass
 | `0x140300c20` | `VideoTask_Dispatch` | decompile | task index 1 = fade scene, 0 = map/battle/menu |
 | `0x1401c4ee0` | `Map_BuildMissileMarkers` | disassembly window | destroy `"MISSILE_MARK"` prefix, then rebuild |
 
-Not decompiled whole (over the `0x2000` limit): `initializeFleetMapGui?`,
+Not decompiled whole (over the `0x2000` limit): `GUI_initializeFleetMapGui`,
 `setupPropsSecondaryMapModes`, `Gui_RenderElementPass`.
 
 ## Element state fields
@@ -77,13 +77,13 @@ not the function entry.
 | `+0x3c8` | u8 | `logicActive` | `Gui_CreateBlackOverlay` `0x1401ca234`, `setupPropsSecondaryMapModes` `0x140147f99`/`0x140147fc0` |
 | `+0x3cc` | i32 | element animation state (BLACK: 0..3; `RADIO_PANEL` close: 10) | `Gui_CreateBlackOverlay` `0x1401ca268`, `Gui_CloseRadioPanel` `0x1402431e8`, `Gui_BlackoutOverlay_*` |
 | `+0x3d0`/`+0x3d4` | f32 | delay / duration for that animation | `Gui_CreateBlackOverlay` `0x1401ca23b`/`0x1401ca244` |
-| `+0x418` | ptr | second-half base; `+0x70` from it is the shake base `0x488` | `initializeFleetMapGui?`, `Gui_ApplyMapModePanelShake` |
-| `+0x488`/`+0x48c` | f32 | shake base position | `initializeFleetMapGui?`; see `strategic-map-gui.md` |
-| `+0x8d8` | i32 | stage (-4, 2, 3, `0x3f`, `0x40`, `0x41`, `0x45` seen) | `initializeFleetMapGui?` `0x1401e244e`, `0x1401e28fc`, `0x1401e29d6`, `0x1401e2ec5`, `0x1401e34bc`, `0x1401e3579`, `0x1401e499f`, `0x1401e49a9`; `Gui_CreateBlackOverlay` `0x1401ca208`; `Gui_CreateOverlayElement` `0x1401a6...` |
-| `+0x8ec` | u8 | `meshRender` | `initializeFleetMapGui?` `0x1401e358b`, `+0x90` (7 sites); `Gui_CreateBlackOverlay` `0x1401ca26e` |
-| `+0x8f0` | u32 | `meshColor` (ARGB) | `initializeFleetMapGui?` `0x1401e3592` (`0x01ff0000`), `0x1401e366d` (`0x0100ff00`), `0x1401e3748` (`0x01ffff00`), `0x1401e3823` (`0x01ff00ff`), `0x1401e38fe` (`0x0100ffff`), `0x1401e39d9` (`0x01ffffff`), `0x1401e3ab4`; `Gui_CreateBlackOverlay` `0x1401ca275` |
+| `+0x418` | ptr | second-half base; `+0x70` from it is the shake base `0x488` | `GUI_initializeFleetMapGui`, `Gui_ApplyMapModePanelShake` |
+| `+0x488`/`+0x48c` | f32 | shake base position | `GUI_initializeFleetMapGui`; see `strategic-map-gui.md` |
+| `+0x8d8` | i32 | stage (-4, 2, 3, `0x3f`, `0x40`, `0x41`, `0x45` seen) | `GUI_initializeFleetMapGui` `0x1401e244e`, `0x1401e28fc`, `0x1401e29d6`, `0x1401e2ec5`, `0x1401e34bc`, `0x1401e3579`, `0x1401e499f`, `0x1401e49a9`; `Gui_CreateBlackOverlay` `0x1401ca208`; `Gui_CreateOverlayElement` `0x1401a6...` |
+| `+0x8ec` | u8 | `meshRender` | `GUI_initializeFleetMapGui` `0x1401e358b`, `+0x90` (7 sites); `Gui_CreateBlackOverlay` `0x1401ca26e` |
+| `+0x8f0` | u32 | `meshColor` (ARGB) | `GUI_initializeFleetMapGui` `0x1401e3592` (`0x01ff0000`), `0x1401e366d` (`0x0100ff00`), `0x1401e3748` (`0x01ffff00`), `0x1401e3823` (`0x01ff00ff`), `0x1401e38fe` (`0x0100ffff`), `0x1401e39d9` (`0x01ffffff`), `0x1401e3ab4`; `Gui_CreateBlackOverlay` `0x1401ca275` |
 | `+0x8f8` | f32 | **opacity, 0..1**; read by `Body_UpdateRenderTransform` `0x14004df4b` | dozens; map-relevant writers in the table below |
-| `+0x91c` | u16 | flags: `0x0100` set on `MAP_CHART`; `+0x91d`/`+0x91e` adjacent | `initializeFleetMapGui?` `0x1401e245f` |
+| `+0x91c` | u16 | flags: `0x0100` set on `MAP_CHART`; `+0x91d`/`+0x91e` adjacent | `GUI_initializeFleetMapGui` `0x1401e245f` |
 | `+0x958` | i32 | render frame stamp | `Body_UpdateRenderTransform` |
 | `+0xa38` | u8 | `focusable` (hit-test participation) | `Gui_CreateBlackOverlay` `0x1401ca283`; `setupPropsSecondaryMapModes` `0x14014964f`, `0x14014996c` |
 | `+0xa40` | string | identifier: data `+0xa40`, length `+0xa50`, capacity `+0xa58` | all lookups |
@@ -125,8 +125,8 @@ Verified on the live program:
   `saveEventsToProfile?` `0x1402a6fb6`.
 
 **Registration happens at creation, inside `CreateShell`.** The first element
-`initializeFleetMapGui?` builds is `MAP_CHART` (name at `0x140364dd8`); its creation
-sequence at `0x1401e2371` is `New(0xe70)` → `GUI_2` → `Level_m_world->vtable+0x50`
+`GUI_initializeFleetMapGui` builds is `MAP_CHART` (name at `0x140364dd8`); its creation
+sequence at `0x1401e2371` is `New(0xe70)` → `GUI_DefaultConstructor` → `Level_m_world->vtable+0x50`
 (attach) → `vtable+0x2c0` (= `Body_ConfigureGuiShell`) → `resetGuiStrings` → field
 writes. `Body_ConfigureGuiShell` ends in `CreateShell` `0x14004edd0`, and `CreateShell`
 calls `vtable+0x30` at `0x14004efda` = `Gui_LoadAndInitElements` `0x1401636b0`, which
@@ -144,7 +144,7 @@ overlay stopping, not an engine hide).
 ## Lifecycle: create -> show -> engage map mode -> hide -> destroy
 
 ```
-New(0xe70) + GUI_2                        0x140334094 / 0x14012a910
+New(0xe70) + GUI_DefaultConstructor                        0x140334094 / 0x14012a910
   -> attach to the world root              Level_m_world->vtable+0x50
      -> Node::add                         0x14027f970   (master set, child listed in +0x100, state = 2)
   -> Body_ConfigureGuiShell                vtable+0x2c0 = 0x14016a350
@@ -212,7 +212,7 @@ So the same latch that halves the radar-sector opacity also blocks its clicks wh
 * `Sound_UpdateRadioBandNoises` `0x14013e460` and refreshes the media handle at `+0xb78`
   from the string at `+0xb18`.
 
-`Gui_DeactivateElement` is the mirror: clears `+0xc7d`, plays `handleRadioPanelSounds_`,
+`Gui_DeactivateElement` is the mirror: clears `+0xc7d`, plays `handleRadioPanelSounds?`,
 refreshes `+0xb78` from `+0xab8`, and its `arg3` skips the active gate.
 
 Neither function touches `+0x48` or `+0x8f8`. The *visible consequence* of a toggle is
@@ -245,7 +245,7 @@ rewrites presentation fields of **that element**:
     sets `1.0`/`0.0` (`0x140149959`, `0x140149a2c`).
 * `+0x3c8` (logicActive) `0x140147f99`, `0x140148233`, `0x140148494`.
 * `+0xa38` (focusable) `0x14014964f`, `0x14014996c`.
-* reads `+0xc7d` to choose display values (e.g. `0x14014c560`: `GetTopElementB`
+* reads `+0xc7d` to choose display values (e.g. `0x14014c560`: `Gui_GetTopElementB`
   `0x1400db0b0`, `FindGuiElement`, then `Gui_SetValueAndText` `vtable+0x2f0` with the
   selected value or `0`).
 * reads `+0x8ec` (`0x14014cee1`) and `+0x8d8` (`0x14014d20f`) in mesh/stage branches.
@@ -299,8 +299,8 @@ is multiplicative at most once, and 0.5 is the floor).
 | `+0x8f8` | radar-sector one-shot halve | `MapModeProps_HalveFloat8f8` `0x14015f6f0` |
 | `+0x8f8` | full-screen black overlay | `Gui_CreateBlackOverlay` `0x1401ca216` |
 | `+0x8f8` | fade-out then self-destruct | `Body_PreStepUpdate` `0x14001d4ef` then `Body_Kill` `0x14001d50b` |
-| `+0x8ec`/`+0x8f0` | mesh overlay colour | `initializeFleetMapGui?` `0x1401e358b`/`0x1401e3592` and the six repeats; `Gui_CreateBlackOverlay` |
-| `+0x8d8` | stage of the element | `initializeFleetMapGui?` (17 writes), `Gui_CreateBlackOverlay` `0x1401ca208` |
+| `+0x8ec`/`+0x8f0` | mesh overlay colour | `GUI_initializeFleetMapGui` `0x1401e358b`/`0x1401e3592` and the six repeats; `Gui_CreateBlackOverlay` |
+| `+0x8d8` | stage of the element | `GUI_initializeFleetMapGui` (17 writes), `Gui_CreateBlackOverlay` `0x1401ca208` |
 | `+0x114` (sprite) | first sprite's stage offset `+1` | `Gui_ApplyMissionShipMapMode` `0x1401bc55d` |
 | `+0x3cc` | element animation state | `Gui_CloseRadioPanel` `0x1402431e8` (10), `Gui_CreateBlackOverlay` `0x1401ca268` (0 or 2) |
 
@@ -310,7 +310,7 @@ is multiplicative at most once, and 0.5 is the floor).
   **prefix**: it calls `Gui_FindElements(name, &vec, false)` (`R8D = 0` at `0x1401a9441`)
   and then calls `[element + 0x48]` (`0x1401a9466`) on each match. Only active elements are
   found. Known map-relevant call: `Map_BuildMissileMarkers` `0x1401c4ee0` destroys
-  `"MISSILE_MARK"` (`0x140364558`) and then re-creates markers, from `!ClickFunc` at
+  `"MISSILE_MARK"` (`0x140364558`) and then re-creates markers, from `GUI_ClickFunc` at
   `0x14012fc48` and `0x14012fc8e`. `Battle_ApplySurvivorState` `0x1401bc6b0` destroys
   `"SHIPDESC_MAIN"` and `"PRESELECT"`.
 * `Gui_DestroyElementsWithPrefix` `0x140242920` — prefix is **hard-coded `"A_"`**
@@ -328,10 +328,10 @@ is multiplicative at most once, and 0.5 is the floor).
   or back-reference) while the body survives.
 * `Gui_ClearActiveElement` `0x14024c660` — calls the current active element's `vtable+0x330`
   (leave) and clears the active-element link `0x143a13e00`. Not a destroy.
-* `initializeFleetMapGui?` `0x1401e2300` — **creates only**. Its complete call list contains
+* `GUI_initializeFleetMapGui` `0x1401e2300` — **creates only**. Its complete call list contains
   no `Gui_Destroy*`, no `Gui_ClearChildLists`, no `Body_Kill`; it ends by calling
   `selectMissileType` `0x140273640`, `setMissionBackground?` `0x1402743b0`,
-  `PlayerFleet_UpdatePartStock` `0x140270cd0`, `displayElintPanels?` `0x1401d9bf0`,
+  `PlayerFleet_UpdatePartStock` `0x140270cd0`, `GUI_InitializeElintPanel` `0x1401d9bf0`,
   `Gui_CreateRadarBackground` `0x1401ed460`, `handleIRST?` `0x1401dc...`,
   `setRadioBackground` `0x1401db7c0`. It is called from `mainDialogWithChoices` `0x1400af701`
   and the mission script `0x1402b3d6a`; there is **no guard** (`FindGuiElement("MAP_CHART")`
@@ -428,10 +428,10 @@ links       SetLink(0x143a13b00, node), SetLink(0x143a1c230, node)
 
 It is a real GUI body on the world root, `meshRender` on, pure black, at the caller's
 stage. Callers set that stage to **`0x45`** in the paths read:
-`Camera_DeathCamFocus` `0x140251efc` (death cam), `variousHUDDisplays?` `0x140230bca`
-(`BeginOpaque`), and `SomethingWithLevelSerias` passes a computed `RCX-0x1f` at
+`Camera_DeathCamFocus` `0x140251efc` (death cam), `Dialogue_EvaluateMarkupTag` `0x140230bca`
+(`BeginOpaque`), and `Screen_UpdateLevelSeria` passes a computed `RCX-0x1f` at
 `0x1402b19c5`. Since the map panels are stage `0x3f`/`0x40`/`0x41`
-(`initializeFleetMapGui?`), a stage-`0x45` black element is drawn **after** them and
+(`GUI_initializeFleetMapGui`), a stage-`0x45` black element is drawn **after** them and
 covers the cockpit as it fades in — the GUI is still there, only black on top.
 
 `[game]` this matches the observation: the map dims when a missile hits (death cam) and
@@ -454,9 +454,10 @@ parent 0, zOrder 0x45, flag 0)` `0x140251f09` with `XMM1 = 0.3` (`0x1403546b0`),
 ### Take-off (`body scale`, not GUI state)
 
 `Escadra_ApplyMapModeFields` `0x1400f92b0`, called from the function Ghidra labels
-`handleTutorials?` `0x140290210` at `0x140291685`. The call site sets the escadra's target,
-calls the camera follow `0x140251fd0` and then walks the child list; the label
-`handleTutorials?` is likely wrong for this path [guess] — see "Uncertain".
+`Profile_InitTutorial` `0x140290210` at `0x140291685`. The call site sets the escadra's target,
+calls the camera follow `0x140251fd0` and then walks the child list; the current name
+`Profile_InitTutorial` (it was `Profile_InitTutorial` before the rename) covers more than the
+tutorial path [guess] — see "Uncertain".
 
 * if the attached body `+0x2c0` exists, writes `1.0` into `+0x564` and `+0x568..+0x57c`
   (skipping any field preset to `-1.0`);
@@ -481,16 +482,16 @@ body changing scale (so anything a mod positions by reading that body moves/resi
 
 ### Mission-ship selection and the button reset
 
-`Gui_ApplyMissionShipMapMode` `0x1401bc500` (called from `!ClickFunc` `0x140132a21`,
+`Gui_ApplyMissionShipMapMode` `0x1401bc500` (called from `GUI_ClickFunc` `0x140132a21`,
 `0x1401332ac`, `0x1401338fe`, all behind `0x147fc6fd6 != 0` and the click button `R13D == 2`):
 
 * `Gui_FindElements("MAPMODE_MISSION_SHIP", &vec, exact)` `0x1401bc536`;
 * for each: `first sprite = [element+0x8c0][0]`, `[sprite+0x114] = 1` (stage offset);
 * `Gui_SetSpriteAnimation([element+0xbd8], "button_03_on", 1, 0, 0)` `0x1401bc587`;
 * `[element+0xc7d] = 0` `0x1401bc58c`;
-* `addShipsToSilentStrikeGRP_` `0x14027b460` — this is what writes `0x147fc6fd6`.
+* `addShipsToSilentStrikeGRP?` `0x14027b460` — this is what writes `0x147fc6fd6`.
 
-`Gui_ResetButtonDefaults` `0x1401bc600` (called from `!ClickFunc` `0x140132446`,
+`Gui_ResetButtonDefaults` `0x1401bc600` (called from `GUI_ClickFunc` `0x140132446`,
 `0x140132ad4`), the "leave the mode" path: walks the four-entry global button table
 `0x143a15a70..0x143a15ad0` (stride `0x18`, element at `+8`), writes `+0xc00 = 0`,
 `+0xe50 = 0xffff9900`, `+0xe08 = (float)(+0xbc0 != 0)`, sets sprite animation
@@ -499,7 +500,7 @@ body changing scale (so anything a mod positions by reading that body moves/resi
 
 The mission flag `0x147fc6fd6` (writers: `Level_ResetGlobalState` `0x1402cbf2b`,
 `Escadra_DetachShips` `0x140201d61`, `addShipsToSilentStrikeGRP?` `0x14027bf2e`) is the
-"rear/adjust" mode gate that also makes `ClickFunc` route clicks into the mission-ship
+"rear/adjust" mode gate that also makes `GUI_ClickFunc` route clicks into the mission-ship
 branches; clearing it is what ends the mode, so a mod that draws while it is set must
 handle both states.
 
@@ -540,7 +541,7 @@ frame — again "drawn but dark", not "element hidden".
 |---|---|---|---|
 | take-off | `Escadra_ApplyMapModeFields` `0x1400f92b0` | no | no (body scale only) |
 | landing / merge / return | `Escadra_ClearMapModeFields` `0x1400f9170` | no | no (body scale only) |
-| mission cutscene | `SomethingWithLevelSerias` -> `BeginClear/BeginOpaque` -> `Gui_CreateBlackOverlay` | no | **yes**, stage-`0x45` black overlay |
+| mission cutscene | `Screen_UpdateLevelSeria` -> `BeginClear/BeginOpaque` -> `Gui_CreateBlackOverlay` | no | **yes**, stage-`0x45` black overlay |
 | missile hit / death cam | `Camera_DeathCamFocus` `0x140251eb0` | no | **yes**, stage-`0x45` black overlay |
 | missile markers rebuilt | `Map_BuildMissileMarkers` `0x1401c4ee0` | **yes**, `"MISSILE_MARK"` prefix | - |
 | radio panel | `Gui_CreateRadioPanel` / `Gui_CloseRadioPanel` | no (animated state `+0x3cc`) | via global `0x1439f1480/84` |
@@ -602,10 +603,10 @@ Uncertain / not read:
   mission script only arms state `+0x3cc` and destroys the object.
 * whether vanilla ever writes `+0x48 = 1` outside `CollectDeadNodes` (not found).
 * the four `Gui_ClearChildLists` call sites' branch purpose in the mode pass.
-* the caller `0x140290210` (`handleTutorials?`) of `Escadra_ApplyMapModeFields`: the
+* the caller `0x140290210` (`Profile_InitTutorial`) of `Escadra_ApplyMapModeFields`: the
   8,206-byte body contains the target/camera/thrust-slider sequence that looks like the
   take-off order, but its real identity was not established.
-* the element names built by `initializeFleetMapGui?` (only `MAP_CHART` `0x140364dd8` was
+* the element names built by `GUI_initializeFleetMapGui` (only `MAP_CHART` `0x140364dd8` was
   read by name; the other creations were counted, not identified).
 * whether the blackout overlay's `+0x3cc` is also driven by `setupPropsSecondaryMapModes`
   (the function reads/writes `+0x3c8` and `+0x3cc` of the element under update, and the

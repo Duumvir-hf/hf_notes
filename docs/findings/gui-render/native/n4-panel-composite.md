@@ -15,7 +15,7 @@ The short answer, for the reader in a hurry:
 
 * The child is **not** behind the panel composite and **not** missing from any target. It is a
   live body in the tree and it does get sprite markers — **one layer lower than the vanilla
-  knobs**, because `SetBackground_` writes its `index` argument into `Sprite+0x114`, that field
+  knobs**, because `Body_AddSprite` writes its `index` argument into `Sprite+0x114`, that field
   is the per-sprite layer offset, and CCU passes `index = -1` while the vanilla knob builder
   passes `0`. `Body_UpdateHudMarkers` adds the offset to the body's layer, so the vanilla
   knobs land on the parent's layer and CCU's land on `parent - 1`, below the parent's own art
@@ -31,30 +31,30 @@ The short answer, for the reader in a hurry:
 
 | address | function / object | method | result |
 |---|---|---|---|
-| `0x1401e2e80`-`0x1401e3340` | `initializeFleetMapGui?` | `disassemble_bytes` | the four `MAPMODE_FLEET` backgrounds with their **`SetBackground_` index** and the initializer arguments |
+| `0x1401e2e80`-`0x1401e3340` | `GUI_initializeFleetMapGui` | `disassemble_bytes` | the four `MAPMODE_FLEET` backgrounds with their **`Body_AddSprite` index** and the initializer arguments |
 | `0x1401e2ec5` | same | — | the preceding element's `+0x8d8 = 0x40`; no `+0x8d8` write for `MAPMODE_FLEET` |
 | `0x1401e32f1`-`0x1401e332b` | same | — | `vtable+0x88`, `resetGuiStrings`, `+0xa38 = 0`, `+0x8f8 = 1.0`, `+0x488 = [+0x128]`, `SetLink(0x143a13e90)` |
 | `0x1400495f0`-`0x14004962e` | `Body_InitDefaultFields` | `disassemble_bytes` | **`Body+0x8d8 = 2` by default** (`0x140049613`), `+0x8ec`/`+0x8f0 = 0xff000000`/`+0x8f4` |
 | `0x140033b00` | `Body_GetInheritedStage` | decompile | adds `+0x8d8` over the whole master chain |
 | `0x14002d7b0` | `Body_UpdateHudMarkers` | decompile (already in n3) | layer = `clamp(inherited + 4*floor + sprite+0x114, 0, 0x45)`; own sprites first, **children last** |
-| `0x14001be50` | `SetBackground_` | decompile | **writes `param_2` (index) to `Sprite+0x114`** |
+| `0x14001be50` | `Body_AddSprite` | decompile | **writes `param_2` (index) to `Sprite+0x114`** |
 | `0x1402dfc60` | `Sprite_InitDefaultFields` | (n3) | fresh sprite `+0x114 = 0`, `+0x128 = 1.0` |
 | `0x1402fd1a0`-`0x1402fd4da` | `Hud_MarkerRenderLayers` | decompile + disassembly | **campaign band starts at layer 6**, ends at `0x28` (exclusive); battle starts at 1 |
 | `0x14030c3e1`, `0x14030cea6` | `VideoTask_RenderMapScene` | disassembly | loops `0x28..0x3b` and `0x3c..0x45` |
 | `0x14030d9b5`-`0x14030da75` | same | `disassemble_bytes` | the `MAPMODE_FLEET` post-post block: one sprite + `displayShortage` |
-| `0x1402e8d19`-`0x1402e8daf` | `setupVideoTask?` | `disassemble_bytes` | `RenderTarget_Create(287, 197, DXGI 28)` -> `0x14800efc8`, wrapped into the sprite `0x14800efc0` |
+| `0x1402e8d19`-`0x1402e8daf` | `VideoTask_Constructor` | `disassemble_bytes` | `RenderTarget_Create(287, 197, DXGI 28)` -> `0x14800efc8`, wrapped into the sprite `0x14800efc0` |
 | `0x1400839d0` | `RenderTarget_Create` | decompile | width/height/format/usage signature confirmed |
 | `0x14016cbb0` | `HGE_CreateRenderTarget` | decompile | `vtable+0x300` thunk to the above |
 | `0x140171d50` | `GfxQuad_Constructor` | decompile | `(quad, texture, x, y, w, h, rect1*, rect2*)`; reads texture size at `+0x318`/`+0x320` |
 | `0x140172ee0` | `Gfx_QuadSetCornerField8` | decompile | the corner `+8` write (not a Z setter) |
 | `0x140162xxxx` vtable `0x140362098` | `Panel` | `read_memory` slot decode | `+0xb0 = 0x14002d7b0`, `+0x238 = 0x140167310`, `+0x248 = 0x14004d8e0`, `+0x350 = 0x14012e7e0` |
-| `0x140167310` | `Panel_Draw` | decompile | caption + label + `handleAmmoInBattle_` + base draw; **no sprite walk, no child walk of its own** |
+| `0x140167310` | `Panel_Draw` | decompile | caption + label + `Body_Draw` + base draw; **no sprite walk, no child walk of its own** |
 | `0x140202e30` | `Gui_CreateStdChild` | decompile | 5x5 `gui_std` child; **no stage, no sprite** |
 | `0x1402c8950`-`0x1402c8a1c` | `CreateLevelSingleton` | `disassemble_bytes` | the GUI/level root at `0x147fc6f88` (`0x128` bytes, ctor `0x14027f200`, state 2) |
 | `0x1402c89xx` | `SetStatePushDeadList` | decompile | `0x140281330` is the state setter, not a stage setter |
 
-Not decompiled, by rule: `Gui_RenderElementPass`, `initializeFleetMapGui?`,
-`setupPropsSecondaryMapModes`, `!ClickFunc`, `SomethingWithLevelSerias`, `creatureLogic`,
+Not decompiled, by rule: `Gui_RenderElementPass`, `GUI_initializeFleetMapGui`,
+`setupPropsSecondaryMapModes`, `GUI_ClickFunc`, `Screen_UpdateLevelSeria`, `creatureLogic`,
 `mainDialogWithChoices`, `VideoTask_RenderMapScene` as a whole.
 
 ---
@@ -64,13 +64,13 @@ Not decompiled, by rule: `Gui_RenderElementPass`, `initializeFleetMapGui?`,
 ### 1.1 The element itself
 
 `MAPMODE_FLEET` is a `Panel` (vtable `0x140362098`, `0xe98` bytes) created in
-`initializeFleetMapGui?` at `0x1401e2f03`/`0x1401e2f7d` and attached to the root
+`GUI_initializeFleetMapGui` at `0x1401e2f03`/`0x1401e2f7d` and attached to the root
 `[0x147fc6f88]` through that root's `vtable+0x50` (`Node::Add` `0x140019ab0`) at
 `0x1401e2f96`. At the end of the builder its focusable word is cleared (`+0xa38 = 0`,
 `0x1401e3305`), its opacity is set to `1.0` (`0x1401e330e`) and its shake base is copied from
 `+0x128` (`0x1401e3318`).
 
-It carries four background sprites, and **each `SetBackground_` call passes an `index` that
+It carries four background sprites, and **each `Body_AddSprite` call passes an `index` that
 becomes the sprite's marker-layer offset**:
 
 | # | call site | index (`EDX`) | art | `sprite+0x58` / `+0x5c` | `sprite+0x114` |
@@ -190,7 +190,7 @@ Read instruction by instruction, `0x14030d9b5`-`0x14030da75`:
 14030da75  CALL D3DEngine_FlushAndRestoreDefaultShader 0x140083b50
 ```
 
-The sprite and its texture are built **once**, in `setupVideoTask?`:
+The sprite and its texture are built **once**, in `VideoTask_Constructor`:
 
 ```text
 1402e8d19  RCX = [0x143a119e0]                ; HGE
@@ -239,9 +239,9 @@ the same dump lists the vanilla knob child as `[Gui] act=2 pos=(359,-51) size=72
 vt=0x360ed8` (its 17-character name is blank in the dumper). Both are children of
 `MAPMODE_FLEET[Panel] act=2 pos=(546,0) size=829x1080 vt=0x362098`.
 
-### 3.2 The one structural difference: `SetBackground_`'s index
+### 3.2 The one structural difference: `Body_AddSprite`'s index
 
-`SetBackground_` `0x14001be50` ends by writing its second argument into the sprite:
+`Body_AddSprite` `0x14001be50` ends by writing its second argument into the sprite:
 
 ```c
 *(undefined4 *)((longlong)&(sprite->base).joints + 4) = param_2;   /* Sprite+0x114 */
@@ -269,15 +269,15 @@ submitted before it. `-1` is wrong under either band.
 
 ### 3.3 The remedy for the offset (superseded by §8.3 for the stage value)
 
-The offset itself needs no rebuild, no `Load`, no `setupVideoTask?` re-run and no vtable call.
+The offset itself needs no rebuild, no `Load`, no `VideoTask_Constructor` re-run and no vtable call.
 One write per sprite:
 
 ```text
-; in configure_native_knobs, after each SetBackground_ call
+; in configure_native_knobs, after each Body_AddSprite call
 *(u32*)(sprite + 0x114) = 0        ; same marker layer as the vanilla knob sprites
 ```
 
-or equivalently pass `index = 0` instead of `-1` to `SetBackground_`
+or equivalently pass `index = 0` instead of `-1` to `Body_AddSprite`
 (`set_background(child, 0, name, -1.0, 0, -1)`), which writes `+0x114 = 0` for you. Keep
 `insert = -1` (the sixth argument) so the sprite is still appended in vector order. That is
 what v0.3.62 does; on its own it did not make the knobs appear (§8).
@@ -287,7 +287,7 @@ parent's own sprite markers of that layer, so they inherit the panel's transform
 (`+0x95c`/`+0x96c`/`+0x970`/`+0x980`/`+0x988`), its opacity chain (`+0x98c`) and its `+0x954`
 shader float, exactly like the vanilla knobs.
 
-Do **not** try to solve this by creating the child earlier (end of `initializeFleetMapGui?`,
+Do **not** try to solve this by creating the child earlier (end of `GUI_initializeFleetMapGui`,
 or from the panel's creation). Timing has no effect: the marker table is rebuilt every frame
 from the live tree. The dump proves the child is already in the tree and active.
 
@@ -357,7 +357,7 @@ words the composite is shaded by **being drawn after the post**, not by a shader
 
 Confirmed `[code]`:
 
-1. `MAPMODE_FLEET` gets **stage `0x41`** at the end of `initializeFleetMapGui?`
+1. `MAPMODE_FLEET` gets **stage `0x41`** at the end of `GUI_initializeFleetMapGui`
    (`0x1401e49a9`, `RBX` = the panel since `0x1401e2f1f`). The constructor default from
    `Body_InitDefaultFields` is `2` (`0x140049613`) but the panel does not keep it. §8.1.
 2. `Body_GetInheritedStage` `0x140033b00` adds `+0x8d8` along the master chain, and the level
@@ -368,7 +368,7 @@ Confirmed `[code]`:
    `CMP EBP,0x28` at `0x1402fd4d7`); the map scene then draws `0x28..0x3b` (`0x14030c3e1`)
    and `0x3c..0x45` (`0x14030cea6`). The panel and its knobs live in the last of these, **not**
    in the 6..0x27 band.
-4. `SetBackground_` `0x14001be50` writes its `index` argument to `Sprite+0x114`, and
+4. `Body_AddSprite` `0x14001be50` writes its `index` argument to `Sprite+0x114`, and
    `Body_UpdateHudMarkers` `0x14002d7b0` uses that field as the per-sprite layer offset.
    CCU passes `-1`; the vanilla knob builder passes `0`.
 5. `Body_UpdateHudMarkers` registers the body's own sprites before recursing into children,
@@ -384,7 +384,7 @@ Confirmed `[code]`:
    (`[0x14800efc0]`), and only freed in `VideoTask_Destructor`.
 9. Child positions (`+0x128`/`+0x12c`) are parent-local centre-origin; the vanilla knob child
    dumps as `(359,-51)` and CCU's as `(-150,-287)`, both matching their constructors.
-10. `Panel_Draw` `0x140167310` is caption/label/`handleAmmoInBattle_` and the base draws; it
+10. `Panel_Draw` `0x140167310` is caption/label/`Body_Draw` and the base draws; it
     does not draw sprites or children itself.
 
 Uncertain / not read:
@@ -415,9 +415,9 @@ Recorded only; nothing applied.
 |---|---|---|---|
 | `0x1402fd1a0` | `Hud_MarkerRenderLayers` | keep; plate "campaign band starts at layer 6, battle at 1, ends at 0x28" | decompile head + `CMP EBP,0x28` |
 | `0x1402fd4d7` | — | plate "the 0x28 boundary is where `VideoTask_RenderMapScene` takes over" | two loops at `0x14030c3e1`/`0x14030cea6` |
-| `Sprite+0x114` | `joints+4` | `markerLayerOffset` (written by `SetBackground_`, read by `Body_UpdateHudMarkers`) | §3.2 |
+| `Sprite+0x114` | `joints+4` | `markerLayerOffset` (written by `Body_AddSprite`, read by `Body_UpdateHudMarkers`) | §3.2 |
 | `0x14030d9b5` region | none | `MapScene_DrawFleetPanelRoster` (not "panel composite") | one 197x287 sprite + `displayShortage`, no sprite/child walk |
-| `0x14800efc8` | `DAT_` | `g_pFleetRosterTarget` | `RenderTarget_Create(287,197,...)` in `setupVideoTask?` |
+| `0x14800efc8` | `DAT_` | `g_pFleetRosterTarget` | `RenderTarget_Create(287,197,...)` in `VideoTask_Constructor` |
 | `0x14800efc0` | `DAT_` | `g_pFleetRosterSprite` | `GfxQuad_Constructor` over the above |
 | `0x14083a90`/vtable `+0x300` | `HGE_CreateRenderTarget` | keep | thunk to `RenderTarget_Create` |
 
@@ -457,7 +457,7 @@ the missile panel" — does not hold: **the panel is not on layer 6 at all.** Th
 
 ### 8.1 The stage of `MAPMODE_FLEET` is `0x41`, not the default
 
-`initializeFleetMapGui?` writes the panel's stage **at the end of the builder**, after the
+`GUI_initializeFleetMapGui` writes the panel's stage **at the end of the builder**, after the
 last child:
 
 ```text
@@ -480,7 +480,7 @@ loop stops at it and the accumulated stage is just the element's own. This is al
 game's own top stage `0x45` is exactly the clamp ceiling in `Body_UpdateHudMarkers`, and why
 `BLACK` at `0x44` covers the `0x3f..0x43` panels.
 
-Every stage the fleet builder assigns, read from `initializeFleetMapGui?`:
+Every stage the fleet builder assigns, read from `GUI_initializeFleetMapGui`:
 
 | element | `+0x8d8` | site |
 |---|---|---|
@@ -516,7 +516,7 @@ child->stage -= iVar2;                                  // 0x140019b92
 
 so an element that is fully built *before* being attached ends up with a **relative** stage,
 while one whose stage is written *after* the attach keeps the absolute number it is given.
-Both the vanilla knobs (`SetBackground_` x2 -> `Load` -> attach? no: attach first, then
+Both the vanilla knobs (`Body_AddSprite` x2 -> `Load` -> attach? no: attach first, then
 `+0x8d8 = 2` at `0x1401e47ab`) and CCU (`Gui_CreateStdChild` attaches, then
 `configure_native_knobs` writes `+0x8d8 = 2`) write the stage **after** the attach, so both
 store `2` and their effective layer is `panel 0x41 + 2 = 0x43`. Nothing to fix here — but it
@@ -577,7 +577,7 @@ the invisible knobs by itself, so the remaining causes are inside the child. Ran
    `resetGuiStrings` **before** CCU appends anything, and CCU never repeats them.
    `GUI::Load` (`0x140163500`) only resolves the media name at `+0xe70` into `+0xe90`, so this
    is *probably* harmless, but re-calling `child->vtable[+0x88](child)` after the four
-   `SetBackground_` calls costs nothing and makes the child identical to a vanilla knob
+   `Body_AddSprite` calls costs nothing and makes the child identical to a vanilla knob
    element in build order.
 3. **Element fields the `Gui` initializer leaves at the 5x5 defaults.** CCU overwrites
    `+0x218/+0x21c` (size) and `+0x8f8`, but not `+0x488/+0x48c` (shake base). Only three

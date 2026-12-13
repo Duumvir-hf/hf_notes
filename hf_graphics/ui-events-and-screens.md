@@ -22,12 +22,12 @@ A function entry has RSP = 8 mod 16 (return address just pushed) while patchy's 
 |---|---|---|---|
 | click | `FUN_14012f120` | RCX context, RDX `gui*`, R8D button, R9 = caller (the original R9D was `[gui+0xa80]`) | 26: `40 55 53 56 57 41 54 41 55 41 56 41 57 48 8d ac 24 f8 d3 ff ff b8 08 2d 00 00`; the function then does a RIP-relative `call __chkstk`, so the copy stops before it |
 | text key | `0x1401ae090` (localised string lookup) | RCX out `std::string*`, RDX key `char*`, R8 = caller | 12: `40 53 55 57 41 55 41 57 48 83 ec 50`; the next instruction is RIP-relative |
-| sound | `0x1402e30e0` (Ghidra `playSFXSound?`) | RCX kind, RDX name `char*`, R8 node, R9 = caller | 15: `48 8b c4 48 89 58 08 48 89 68 10 48 89 70 18` |
+| sound | `0x1402e30e0` (Ghidra `playSFXSound`) | RCX kind, RDX name `char*`, R8 node, R9 = caller | 15: `48 8b c4 48 89 58 08 48 89 68 10 48 89 70 18` |
 | level load | `0x140225930` (Ghidra `LoadSeriaFile`) | RCX destination object, **RDX path**, R9 = caller | 26: `48 89 5c 24 08 48 89 74 24 10 55 57 41 56 48 8d 6c 24 d0 48 81 ec 30 01 00 00` |
 
-Sound callers include `BuyPartShop`, `BulletImpact`, `DetachShips`, `ElectronicRadarTutorial`, `FUN_140073560` and `FUN_14007eb50`. Level-load callers include `FUN_14012f120`, `FUN_140233710`, `FUN_140240b90`, `Load` `0x140293f90`, `PrepareMainLoop` `0x1401ad5a0`, `loadSeriaForLibraries?` `0x1400d09a0`, `loadShipBackups?` `0x14023cd00` and the wrapper `0x140225c00`.
+Sound callers include `BuyPartShop`, `BulletImpact`, `Escadra_DetachShips`, `ElectronicRadarTutorial`, `FUN_140073560` and `FUN_14007eb50`. Level-load callers include `FUN_14012f120`, `FUN_140233710`, `FUN_140240b90`, `Load` `0x140293f90`, `PrepareMainLoop` `0x1401ad5a0`, `loadSeriaForLibraries?` `0x1400d09a0`, `loadShipBackups?` `0x14023cd00` and the wrapper `0x140225c00`.
 
-See also [click-func.md](click-func.md): `FUN_14012f120` is the 1.163 version of the 1.151 function `!ClickFunc`.
+See also [click-func.md](click-func.md): `FUN_14012f120` is the 1.163 version of the 1.151 function `GUI_ClickFunc`.
 
 ## Clicks [game+code]
 Only clicks the GUI **accepted** are logged: the hook sits on `FUN_14012f120`, called at the end of `GUI::HandleClick` (`0x14012d050`); hooking the hit test would log every miss.

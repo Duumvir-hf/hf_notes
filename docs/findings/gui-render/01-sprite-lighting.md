@@ -30,7 +30,7 @@ the `Sprite` node field at `+0x114` is a stage or a HUD-marker id.
 | `0x14008cd10` / `0x14008ce70` | `ShaderDefault_EmitQuad` / `EmitVerticesA` | decompile | 40-byte instance record, **no `+0x16c` read** |
 | `0x14008d880` / `0x14008ee80` / `0x140095b10` | `ShaderDeferringClose` / `…CloseAndPrebloom` / `ShaderLightingMap` `EmitVerticesA` | decompile | **all three read quad `+0x16c`** |
 | `0x1400830f0` / `0x140082f30` / `0x140083b50` | `D3DEngine_SubmitVertices` / `ApplyShaderAndTextures` / `checkD3DEngineStatus?` | decompile | current shader is per-batch at `engine+0x1a0` |
-| `0x1401b2320` | `handleLightShifts_` | decompile + xrefs | 30×20 light grid, callers, `lightPow` gate |
+| `0x1401b2320` | `handleLightShifts?` | decompile + xrefs | 30×20 light grid, callers, `lightPow` gate |
 | `0x1401680f0` | `Gui_DrawFlashOverlay` | decompile | per-element additive flash overlay |
 | `0x1402566c0` | `Gui_SetScreenShade` | decompile | shade globals |
 | `0x140163640` / `0x1401b4490` | `Gui_DrawMotionBlurShape` / `Gui_ApplyLensDistortion` | decompile | neither is a lighting input |
@@ -67,8 +67,8 @@ list.
 | quad | corner colour (`+0x18`, `+0x70`, `+0xc8`, `+0x120` of the quad) | per quad | `setSpriteFields` from the ARGB above | the vertex colour the shaders use |
 | scene | current shader `engine+0x1a0` | per batch | `D3DEngine_SubmitVertices` `0x14008325f`, `ApplyShaderAndTextures` `0x140083058` | decides whether `+0x16c` is consumed at all |
 | screen | shade `0x143a1196c/68` | global | `Gui_SetScreenShade`, `UpdateZoom` | post-process dim, whole frame |
-| screen | map-post `0x143a1198c/90`, `0x1403c0e60`, `0x143a11978`, `0x1403c0e68` | global | `SomethingWithLevelSerias`, `creatureLogic`, `UpdateZoom` | brightness/contrast/glitch of the whole map |
-| screen | `MAPMODE_SHADOW` overlay | one element, stage 0x3f | `initializeFleetMapGui_` | 0.25 factor under the overlay |
+| screen | map-post `0x143a1198c/90`, `0x1403c0e60`, `0x143a11978`, `0x1403c0e68` | global | `Screen_UpdateLevelSeria`, `creatureLogic`, `UpdateZoom` | brightness/contrast/glitch of the whole map |
+| screen | `MAPMODE_SHADOW` overlay | one element, stage 0x3f | `GUI_initializeFleetMapGui` | 0.25 factor under the overlay |
 
 ### The arithmetic in `Sprite_PrepareRenderQuad` (`0x1402e02c0`)
 
@@ -241,7 +241,7 @@ before the draw and 1.0 after — the outline/bloom shaders are muted for the ov
 `0xe44` is a countdown (`-= element+0xe40 * frame_time`), and below `0.5` it multiplies alpha
 by `0.6 * value`, so the flash decays over its authored duration and then stops.
 Writers of `+0xe08` include `setupPropsSecondaryMapModes` (30 sites, values `1.0`, `2.0`,
-`0.0`), `Gui_ResetButtonDefaults` `0x1401bc666`, `!ClickFunc` `0x140134ba1/0x140134cc8`,
+`0.0`), `Gui_ResetButtonDefaults` `0x1401bc666`, `GUI_ClickFunc` `0x140134ba1/0x140134cc8`,
 `Hud_DrawMissileRangeIndicator` `0x14027c516/0x14027c574` and `handleRadioPanelSounds?`
 `0x1401591b1`. This is a **per-element** flash and only additive-brightens.
 
@@ -256,8 +256,8 @@ duration`, `logicState = (fade ^ 1) * 2`, `stage = zOrder`, and links it to
 public entry points.
 
 All observed callers pass **black** (`EDX = 0` or `0xff000000`) — `creatureLogic`
-`0x140040e76` (stage `0x3b`), `variousHUDDisplays?` `0x140230be6` (stage `0x45`),
-`SomethingWithLevelSerias` (four sites, stage `0x45`). So this mechanism is a uniform
+`0x140040e76` (stage `0x3b`), `Dialogue_EvaluateMarkupTag` `0x140230be6` (stage `0x45`),
+`Screen_UpdateLevelSeria` (four sites, stage `0x45`). So this mechanism is a uniform
 **darkening** fade, transient, and it is used by the battle/landing transitions.
 
 ### 5. Bloom / prebloom / outline composite (per body, additive into the frame)
@@ -312,7 +312,7 @@ identically by it.
 
 ### 7. Screen-space light grid (world bodies only)
 
-`handleLightShifts_` `0x1401b2320`:
+`handleLightShifts?` `0x1401b2320`:
 
 ```text
 pos  = Body.lightShiftXY (+0x930/+0x934) + Body.centerXY (+0x528/+0x52c)
@@ -366,7 +366,7 @@ distinct sources of the same 0.9/1.2 step: high zoom (`MAP_ZOOM_MODE == 1`) and 
 event-written globals. Comparing a screenshot taken at high zoom with one at normal zoom also
 shows this 10% step.
 
-Writers, in `SomethingWithLevelSerias` (`0x1402ac970`, read by disassembly window only):
+Writers, in `Screen_UpdateLevelSeria` (`0x1402ac970`, read by disassembly window only):
 
 | site | writes | meaning |
 |---|---|---|
@@ -380,7 +380,7 @@ Writers, in `SomethingWithLevelSerias` (`0x1402ac970`, read by disassembly windo
 stretches it around 0.5. The net effect is a uniform, immediate ~10% darkening plus more
 contrast, on **everything**, including atlas art, text and the mod's sprites, and it lasts as
 long as the state holds. The transitions that set it are exactly the strategic-map events in
-`SomethingWithLevelSerias` (which also allocates a 0xe70 GUI node in the same block) and the
+`Screen_UpdateLevelSeria` (which also allocates a 0xe70 GUI node in the same block) and the
 mission dialog code. **This is the best explanation: sustained state, not a flash, sharp at
 the frame the global changes, and uniform by construction.**
 
@@ -432,7 +432,7 @@ Two mechanisms cover the observation, and they are separable by looking at the s
 
 * **Sustained brightness/contrast shift of the whole map** (vanilla and mod GUI identical,
   no flicker, survives while the state lasts) → `0x143a1198c` / `0x143a11990`, written in
-  `SomethingWithLevelSerias` (`0x1402acc97`, `0x1402ad2f7`, `0x1402ad374`) and reset by
+  `Screen_UpdateLevelSeria` (`0x1402acc97`, `0x1402ad2f7`, `0x1402ad374`) and reset by
   `mainDialogWithChoices` (`0x1400af5d7`, `0x1400af918`), applied by
   `ShaderMapPostProcessing`.
 * **Short glitch/dark burst on damage** (a hit, a launch) → `0x1403c0e60` /
@@ -476,8 +476,8 @@ if (R12B != 0 && XMM6 != 0.0 && byte[0x143a11909] == 0) {        ; 0x14011342d..
 
 | branch | evidence | writes |
 |---|---|---|
-| `XMM6 > 0` (thrust / take-off) | `playSFXSound_(…, "engine_ignit_int", …)` `0x140113074`; `playSFXSound_(…, "env_horn", …)` `0x1401130d0`; `MAPMODE_THRUST_SLIDER` looked up at `0x14035fc30` and driven through vtable `+0x2f0` (`0x1401131d3`, `0x1401133c2`) | `fleet+0x168 = 9000.0`, `fleet+0x368 = 9000.0`, `fleet+0x464 = 1.0` (`0x1401131a5`–`0x1401131b9`); icon-body sprite opacities `+0x564`, `+0x568`…`+0x57c` = 1.0 (`0x1401130e5`–`0x14011319b`) |
-| `XMM6 == 0` (landing) | `playSFXSound_(…, "env_ship_landing", …)` `0x1401132d2` | `fleet+0x168 = 0`, `fleet+0x368 = 0`, `fleet+0x464 = 0` (`0x14011338f`–`0x14011339d`); same sprite opacities set to 0 (`0x1401132e7`–`0x140113388`) |
+| `XMM6 > 0` (thrust / take-off) | `playSFXSound(…, "engine_ignit_int", …)` `0x140113074`; `playSFXSound(…, "env_horn", …)` `0x1401130d0`; `MAPMODE_THRUST_SLIDER` looked up at `0x14035fc30` and driven through vtable `+0x2f0` (`0x1401131d3`, `0x1401133c2`) | `fleet+0x168 = 9000.0`, `fleet+0x368 = 9000.0`, `fleet+0x464 = 1.0` (`0x1401131a5`–`0x1401131b9`); icon-body sprite opacities `+0x564`, `+0x568`…`+0x57c` = 1.0 (`0x1401130e5`–`0x14011319b`) |
+| `XMM6 == 0` (landing) | `playSFXSound(…, "env_ship_landing", …)` `0x1401132d2` | `fleet+0x168 = 0`, `fleet+0x368 = 0`, `fleet+0x464 = 0` (`0x14011338f`–`0x14011339d`); same sprite opacities set to 0 (`0x1401132e7`–`0x140113388`) |
 
 So the state field is **`Escadra + 0x168`** (the ramp, clamped against `+0x9000`), with
 `+0x368` the target/snap value and `+0x464` a 0/1 "airborne" companion. There is no separate
@@ -509,7 +509,7 @@ Slot resolution first: the HGE_Impl vtable is based at `0x1403672f0`
 `0x1403675d0`, both confirmed). Slot **`+0x110` at `0x140367400` = `HGE_RandFloat`**
 (`0x1401742d0`, `float(HGE_Impl *this, float min, float max)`).
 
-The site `0x1402c5f16`–`0x1402c5fad` is inside `SomethingWithLevelSerias` and reads:
+The site `0x1402c5f16`–`0x1402c5fad` is inside `Screen_UpdateLevelSeria` and reads:
 
 ```text
 XMM9 = 0.0                    ; set at 0x1402c5bb3 (XORPS XMM9, XMM9)
@@ -530,7 +530,7 @@ uniform `[0,1)` sample every frame per body, with `P(white) = 0.1` — an irregu
 at 60 fps, independently phased per body.
 
 Which bodies: they are not map panels. The pointers come from named lookups with
-`FindElementByName` (`0x1401a9170`) at `0x1402c5c05`/`0x1402c5c15`, and the strings are
+`FindGuiElement` (`0x1401a9170`) at `0x1402c5c05`/`0x1402c5c15`, and the strings are
 **`LOGO_STANDARD_L`** (`0x140371770`) and **`LOGO_STANDARD_R`** (`0x140371798`). The
 surrounding block also builds `LOGO_L`/`LOGO_R` (`0x14036e9f4`/`0x14036eac8`),
 `LOGO_LIGHT` (`0x140371750`), `LOGO_STANDARD_L2`/`_R2` (`0x1403717a8`/`0x1403717d8`) and the
@@ -544,7 +544,7 @@ two bodies, sprite index 1 of each; nothing else in the loop is coloured.
 |---|---|---|---|
 | **take-off** | `UpdateStrategicFleet`: `fleet+0x168/+0x368 → 9000`, `+0x464 → 1` (`0x1401131a5`); `isOffsetY 0x143a11978` ramps 30→0, `glitchPower 0x1403c0e60` 10→0 (decayed ×0.9 by `UpdateZoom 0x14026b5c3`). Same block plays `engine_ignit_int` / `env_horn` and drives `MAPMODE_THRUST_SLIDER`. If the transition also sets `0x1403c0e55`, `UpdateZoom` ramps `screen_on 0x1403c0e68` 0→1 at 4.0/frame and forces `glitchPower = 10.0` (`0x14026b6d3`) during the ramp. | transient (ramp + exponential decay), then settles clean | **brightens** to normal as the CRT/glitch clears; a short tear/roll burst at the start |
 | **flight** | `fleet+0x168 = 9000` → `isOffsetY = 0`; `glitchPower` decays to its 0.01 floor; `brightness/contrast` at neutral (1.0/1.0) unless `0x143a1198c/90` is set | sustained steady state | **cleanest / brightest** state of the map |
-| **landing** | `fleet+0x168/+0x368/+0x464 → 0` (`0x14011338f`), `env_ship_landing`; `isOffsetY` ramps 0→30, `glitchPower → 10`; when `SomethingWithLevelSerias` also writes `MAP_POST_BRIGHTNESS 0x143a1198c = 0.9` / `MAP_POST_CONTRAST 0x143a11990 = 1.2` (`0x1402acc97`, `0x1402ad2f7`, `0x1402ad374`), the whole frame also drops 10% and gains contrast | transient ramp into a sustained dimmed/glitchy state | **darkens** (0.9 × plus contrast stretch) and adds roll/tear |
+| **landing** | `fleet+0x168/+0x368/+0x464 → 0` (`0x14011338f`), `env_ship_landing`; `isOffsetY` ramps 0→30, `glitchPower → 10`; when `Screen_UpdateLevelSeria` also writes `MAP_POST_BRIGHTNESS 0x143a1198c = 0.9` / `MAP_POST_CONTRAST 0x143a11990 = 1.2` (`0x1402acc97`, `0x1402ad2f7`, `0x1402ad374`), the whole frame also drops 10% and gains contrast | transient ramp into a sustained dimmed/glitchy state | **darkens** (0.9 × plus contrast stretch) and adds roll/tear |
 | **missile hit** | `creatureLogic`: `glitchPower 0x1403c0e60` set to 20.0 / 1.0 / 0.1 (`0x140040e88`–`0x140040ec3`), `isOffsetY 0x143a11978 = 0x3f800000` (`0x140040e00`/`0x140040e48`), black `BLACK` overlay armed (`0x140040e76`); `HIDS_UpdatePlayerOverlay` also raises `0x1403c0e60` and `0x143a1197c` (`0x1401869ea`, `0x140186a17`) | transient (decay ×0.9/frame from `UpdateZoom`) | **darkens** briefly with a strong glitch; a white flash is not part of this path |
 
 Every row is uniform over the GUI because the mechanism is either the whole-frame
@@ -554,8 +554,8 @@ Every row is uniform over the GUI because the mechanism is either the whole-fram
 
 Confirmed: the **only** writers of `0x1403c0e68` are `UpdateZoom` `0x14026b6cb` and
 `0x14026b6ff`. But its target is the event byte **`0x1403c0e55`**, which is written by
-`SomethingWithLevelSerias` (`0x1402acb37`, `0x1402accaf`, `0x1402ada66`, `0x1402adada`,
-`0x1402adb10`), `mainDialogWithChoices` (`0x1400af92c`) and `!ClickFunc`
+`Screen_UpdateLevelSeria` (`0x1402acb37`, `0x1402accaf`, `0x1402ada66`, `0x1402adada`,
+`0x1402adb10`), `mainDialogWithChoices` (`0x1400af92c`) and `GUI_ClickFunc`
 (`0x140134e80`, `0x140134f5b`). `UpdateZoom` tests that byte at `0x14026b6a3` and moves
 `screen_on` toward 1.0 or 0.0 at `4.0 × frame_time` per frame (`0x1403547d0` = 4.0, so ~0.25 s
 for a full transition), forcing `glitchPower = 10.0` on every step of the ramp. So a
@@ -630,7 +630,7 @@ Ranked by evidence strength:
 |---|---|---|---|
 | animation frame selection | `Sprite_UpdateAnimation` `0x1402e2200` (`animationTime`, `+0xe0`), `hgeSprite_SetFrame` in `Sprite_PrepareRenderQuad` | per draw, from `floor(animationTime)` | frame changes at the resource's `frames`/speed; deterministic, not random |
 | per-element flash overlay | `Gui_DrawFlashOverlay` `0x1401680f0`, timer `+0xe08`, countdown `+0xe44` | every frame while the timer is non-zero | additive colour overlay, decays over the authored duration |
-| duplicate sprites from repeated `SetBackground_` | `SetBackground_` `0x14001be50` appends to `Body.sprites` `+0x8c0` | once per call, *if the mod calls it every frame* | N stacked copies; additive ones brighten, alpha ones get no darker past opaque |
+| duplicate sprites from repeated `Body_AddSprite` | `Body_AddSprite` `0x14001be50` appends to `Body.sprites` `+0x8c0` | once per call, *if the mod calls it every frame* | N stacked copies; additive ones brighten, alpha ones get no darker past opaque |
 | opacity/ambient written per frame | `Sprite_PrepareRenderQuad`, or mod code writing `Sprite+0x128/+0x12c` | per frame | a 0→1 alpha sweep or an ambient that saturates, reads as a pulse |
 | blend mode toggling | quad `+0x168` from `Sprite+0xd4` | per frame if the mod re-sets it | additive/alpha flip = strong brightness flip |
 | outline/prebloom composite | `0x14030d31d`/`0x14030d6f3` per body | every stage loop | bright edge halo, not a whole-sprite blink |
@@ -661,7 +661,7 @@ Confirmed (`[code]`):
 * `MapPostProcessing_ps` scales the whole frame by `lightness`, `brightness`, `contrast`,
   `screen_on`, and the map scene feeds those from `0x143a1198c/90`, `0x1403c0e60`,
   `0x143a11978`, `0x1403c0e68`.
-* `SomethingWithLevelSerias` writes `brightness 0.9` / `contrast 1.2` at three sites and
+* `Screen_UpdateLevelSeria` writes `brightness 0.9` / `contrast 1.2` at three sites and
   `mainDialogWithChoices` clears them.
 * `+0x188` / `+0x18c` are `extentX`/`extentY` on the **Animation/`GfxQuad`**, not on the
   `Sprite` node (where `+0x188` falls inside `links`). The old line
@@ -676,7 +676,7 @@ Uncertain / not read:
 * Whether `newValidHGE`'s embedded engine shares the D3D device with `0x143a13950` (no
   `CreateHGE` decompile).
 * `Sprite+0x114`: the struct layout names it `stage`; the 2026-12-07 note says
-  `SetBackground_` stores `markerId` there. Both may be true (a sort key doubling as a stage);
+  `Body_AddSprite` stores `markerId` there. Both may be true (a sort key doubling as a stage);
   not resolved.
 * `Sprite+0x16c` on the **node** (written as a zeroed qword by `Sprite_InitDefaultFields`) has
   no identified reader.
@@ -723,9 +723,9 @@ Two corrections for existing notes:
 2. `CreateHGE` (`0x140171de3`'s callee) — is the D3D device shared between `HGE` and
    `newValidHGE`? That decides whether `Gfx_QuadRenderEx` sprites can ever pick up a
    scene-bound shader.
-3. `Sprite+0x114` — stage or HUD-marker id? Read `SetBackground_` `0x14001be50` and
+3. `Sprite+0x114` — stage or HUD-marker id? Read `Body_AddSprite` `0x14001be50` and
    `Gui_ResolveMediaName` again with this specific question.
-4. Which exact gameplay state sets `0x143a1198c` to 0.9: the three `SomethingWithLevelSerias`
+4. Which exact gameplay state sets `0x143a1198c` to 0.9: the three `Screen_UpdateLevelSeria`
    sites were read as instruction windows only (the body is 118 KB). The surrounding blocks
    also write `SCENE_SELECTOR 0x147fc6fc4` to 2, 4 and 5 (`0x1402acc80`, `0x1402ad35d`,
    `0x1400af933`), so they are scene/mission transitions, but the guard at `0x1402acc71`

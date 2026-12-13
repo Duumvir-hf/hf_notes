@@ -50,7 +50,7 @@ The font object matches `hgefont.h` field for field (64-bit: `hTexture` is 8 byt
 | `0x14016f120` | `hgeFont::SetColor` | loops the 256 letters. |
 | `0x14016f0c0` | `hgeFont::SetBlendMode` | sets `+0x1028` and each sprite `+0x168`. |
 | `0x1401a8710` | get-font-and-style helper `(name, float scale, int blend, uint color)` | `GetFont` through `Media_res`, sets `fScale`, `SetBlendMode`, `SetColor` if `color != 0`, returns the font. |
-| `0x1401703e0` | `hgeResourceManager::GetFont` | `CopyNameIntoMedia_(mgr, 9, name)` then vtable slot 1; 9 is `RES_FONT` in `resources.h`. |
+| `0x1401703e0` | `hgeResourceManager::GetFont` | `CopyNameIntoMedia?(mgr, 9, name)` then vtable slot 1; 9 is `RES_FONT` in `resources.h`. |
 | `0x140172aa0` / `0x1401725c0` | sprite `RenderEx(sprite, x, y, rot, hscale, vscale)` / `Render(sprite, x, y)` [likely] | `0x140172ee0` role unknown. |
 | `0x1401ae090` | localised string lookup `(std::string* out, key)` | FNV-1a 64 (`0xcbf29ce484222325`, prime `0x100000001b3`) into the table `DAT_143a1c3b8`/`DAT_143a1c3a8`, mask `DAT_143a1c3d0`. |
 

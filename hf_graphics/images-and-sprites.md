@@ -90,7 +90,7 @@ only the effect. Declare a real hotspot (the centre is the vanilla convention) a
 (`0x140172aa0`) places the **hotspot**, not the top-left corner.
 
 ## Resource getters [code]
-Looked up by resource type through `CopyNameIntoMedia_` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
+Looked up by resource type through `CopyNameIntoMedia?` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
 
 | Address | Type | Role |
 |---|---|---|
@@ -118,7 +118,7 @@ Drawing:
 
 ## Depth fields: `Body.z` and sprite `+0x64` [code+game, 2026-12-03]
 
-The engine's `Sprite` node (the `Sprite` class, 0x1a8 bytes, that `SetBackground_` appends to a body's sprite vector) carries three floats that the quad layout above does not show: position `+0x58` / `+0x5c`, an offset divisor at `+0x64`, and scale `+0x68` / `+0x6c`. `Sprite_InitDefaultFields` `0x1402dfc60` (formerly `createSprite?`) initialises them, writing `1.0` to `+0x64` at `0x1402dfca3` and to `+0x68` / `+0x6c`. These are fields of the `Sprite` node, not of the HGE sprite in the table above: a quad at the start of the node would overlap the node's name at `+0x90`.
+The engine's `Sprite` node (the `Sprite` class, 0x1a8 bytes, that `Body_AddSprite` appends to a body's sprite vector) carries three floats that the quad layout above does not show: position `+0x58` / `+0x5c`, an offset divisor at `+0x64`, and scale `+0x68` / `+0x6c`. `Sprite_InitDefaultFields` `0x1402dfc60` (formerly `createSprite?`) initialises them, writing `1.0` to `+0x64` at `0x1402dfca3` and to `+0x68` / `+0x6c`. These are fields of the `Sprite` node, not of the HGE sprite in the table above: a quad at the start of the node would overlap the node's name at `+0x90`.
 
 `+0x64` has one reader in defined code, `Sprite_PrepareRenderQuad` `0x1402e02c0`. It divides the sprite's base offset by `+0x64` around the pivot `0x14801fd10` / `0x14801fd14` (`0x1402e04b8` to `0x1402e0511`) and skips the division when the value is `1.0`. That moves this one sprite quad and nothing else. The body's render position, pick box, mesh, text and children ignore it.
 

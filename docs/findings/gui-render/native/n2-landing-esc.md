@@ -148,7 +148,7 @@ This is the flag `Gui_BuildQuitMenu` reads to add the `QUIT_CANCEL_LANDING` butt
 |---|---|---|
 | `0x1402bc67d` | `1` | mission script, in a loop over creatures testing `creature+0xb6d != 0` |
 | `0x1402bff14` | `1` | mission script |
-| `0x1402c2412` | `1` | `SomethingWithLevelSerias` |
+| `0x1402c2412` | `1` | `Screen_UpdateLevelSeria` |
 | `0x1402bc5c5`, `0x1402bfe5c` | `0` | mission script |
 | `0x140211467` | `0` | `City_EnterShipworks` |
 | `0x140223e88` | `0` | `Creature_CreateEngineThrustEffects` |
@@ -458,7 +458,7 @@ Recorded only; nothing was renamed.
 | `0x147fc6fcd` | `DAT_147fc6fcd` | `MENU_SCREEN_OPEN` | set at the end of every `<SCREEN>_BLACK` menu builder, cleared by its setup/close |
 | `0x147fc6fd4` | `DAT_147fc6fd4` | `LANDING_IN_PROGRESS` | set by the landing script, read to add `QUIT_CANCEL_LANDING` |
 | `0x143a11961` | `DAT_143a11961` | `LANDING_VISUALS_ON` | set/cleared by the landing script, read in the map renderer |
-| `0x14030db31` | shade pass | `VideoTask_MapScreenShade` | mode 1 = dialog shade over a live screen, mode 2 = screen-replacement shade |
+| `0x14030db31` | shade pass | `VideoTask_RenderMapScene` | mode 1 = dialog shade over a live screen, mode 2 = screen-replacement shade |
 
 ## 12. Remaining questions
 

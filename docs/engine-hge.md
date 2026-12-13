@@ -94,7 +94,7 @@ The tiny input functions are **not defined as functions in Ghidra** (the tool sa
 `GetClientCursorPos` `0x140173c40(HGE_Impl*)` is `GetCursorPos` + `ScreenToClient(HWND at +0x300)`, stores the floats at `+0x9fc/+0xa00` and clears `0x100` bytes at `+0xa06` (the key-state array). A search for `call [reg+0x290]` found one hit, a **Body** vtable call, so the game may read input through direct calls rather than the vtable [unknown]. The probe run saw the OS cursor pinned at client `(960,540)` ([runs/probe-run-1.md](runs/probe-run-1.md)): `HGE+0x9fc/0xa00` is what the HGE layer sees, the game's own virtual cursor is somewhere else [unknown].
 
 ## Resource getters [code]
-`GetAnimation` `0x140170230`, `GetFont` `0x1401703e0`, `GetEffect` `0x1401702b0`, `GetTexture` `0x140170420`, `GetDistort?` `0x140170270`; all go through `CopyNameIntoMedia_` `0x140178950` with the stock resource-type enum. Images are `Animation` resources, details in [rendering/images-and-sprites.md](rendering/images-and-sprites.md).
+`GetAnimation` `0x140170230`, `GetFont` `0x1401703e0`, `GetEffect` `0x1401702b0`, `GetTexture` `0x140170420`, `GetDistort?` `0x140170270`; all go through `CopyNameIntoMedia?` `0x140178950` with the stock resource-type enum. Images are `Animation` resources, details in [rendering/images-and-sprites.md](rendering/images-and-sprites.md).
 
 ## Input observations from probe run 2 [game] (2026-10-14)
 * **Mouse wheel:** `HGE+0x9f8` (`Input_GetMouseWheel`) reads `-1` or `+1` per notch (53 events during editor palette scrolling) [game].

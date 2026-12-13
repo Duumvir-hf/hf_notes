@@ -48,15 +48,15 @@ The fix is two field values:
 
 `focusable` must also be non-zero for the item to enter the pick cells at all. The native registration at `0x14015de50` checks `+0xa38` before adding an element.
 
-## `SetBackground_`, `DrawScaledShape` and pick geometry
+## `Body_AddSprite`, `Gui_DrawScaledShape` and pick geometry
 
-`SetBackground_` `0x14001be50` does **not** size or position anything. It creates a `0x1a8` sprite, sets its name, and appends it to the body's sprite vector at `+0x8c0`. The pick and draw geometry must be built separately.
+`Body_AddSprite` `0x14001be50` does **not** size or position anything. It creates a `0x1a8` sprite, sets its name, and appends it to the body's sprite vector at `+0x8c0`. The pick and draw geometry must be built separately.
 
 The mesh path is:
 
 ```text
-SetBackground_ 0x14001be50          creates and appends the sprite
-DrawScaledShape 0x140052070         width/height -> handleBodyMesh_
+Body_AddSprite 0x14001be50          creates and appends the sprite
+Gui_DrawScaledShape 0x140052070         width/height -> handleBodyMesh_
 handleBodyMesh_ 0x14001c300         builds the polygon mesh and calls vtable +0x1f8
 Body_ComputeMeshBounds 0x140054720  writes the bounds used by draw and pick
 ```
@@ -208,7 +208,7 @@ The static pass behind this section also produced the leads below. None of them 
 * **Two constants were not read.** `0x140354698` multiplies the zoom in the pick and in the level bounds and is assumed to be `1 / 7`. `0x1403527a4` multiplies `+0x218` in the pick and is assumed to be `0.5`. Until they are read, whether `+0x218` / `+0x21c` are full extents or half-extents is **unverified**, and the exact hit-box edges of the working icon are unmeasured.
 * **The cursor-to-room conversion is not traced.** The caller that turns the cursor into the point `Body_PickAtPoint` receives was not located. The function has no static callers other than itself and `Gui_DrawStatsLabel`, and the vtable slot that holds it was not found.
 * **Not measured in game.** The tooltip's text scale under its parent's depth: the tooltip has `scalable = 0`, so `Text_DrawRichLabel` `0x140169450` should use `Body.scale` and ignore the depth.
-* **Other `+0x64` reads.** `0x1400373df` and `0x1400384c7` multiply `+0x64`, `+0x68` and `+0x6c` by constants. Both sit in undefined code with no function object and an unidentified structure, and neither is on the draw path. `Hud_MarkerSetTextFields` `0x1402e21b0` does not touch `+0x64`: it writes its float argument to `+0xdc`, `+0x108` and `+0x10c`, and `1.0` to `+0x110`. `SetBackground_` `0x14001be50` calls it with `-1.0` and stores an index at `+0x114` (`0x14001beb1`).
+* **Other `+0x64` reads.** `0x1400373df` and `0x1400384c7` multiply `+0x64`, `+0x68` and `+0x6c` by constants. Both sit in undefined code with no function object and an unidentified structure, and neither is on the draw path. `Hud_MarkerSetTextFields` `0x1402e21b0` does not touch `+0x64`: it writes its float argument to `+0xdc`, `+0x108` and `+0x10c`, and `1.0` to `+0x110`. `Body_AddSprite` `0x14001be50` calls it with `-1.0` and stores an index at `+0x114` (`0x14001beb1`).
 
 ### Ghidra record (2026-12-03)
 
@@ -331,7 +331,7 @@ Confirmed in game: the icon sits on the painted crate and keeps its place while 
 ## Diagnostic lessons
 
 * **A custom animation renders black while the native one works.** Isolate texture/resource failure from transform failure by swapping only the animation's `texture` and `rect` while keeping the same sprite and control. If the native texture draws, the problem is the resource/atlas path, not the transform.
-* **No hover and the sprite at the origin have the same root cause.** Both point at missing mesh bounds: `+0x20c` stays zero for the pick, and `+0x210..+0x21c` stay zero for the draw. Run `DrawScaledShape` after `SetBackground_`, then verify `+0x20c`, `+0x218` and `+0x21c`.
+* **No hover and the sprite at the origin have the same root cause.** Both point at missing mesh bounds: `+0x20c` stays zero for the pick, and `+0x210..+0x21c` stay zero for the draw. Run `Gui_DrawScaledShape` after `Body_AddSprite`, then verify `+0x20c`, `+0x218` and `+0x21c`.
 * **A visible item that never reacts to the cursor.** Check `gui` and `scalable` first; a room item with `gui = 1` is tested in screen space, not room space.
 * **An item slides across its painted art when the room pans, or its picture follows the art but its hit box does not.** The depth is wrong, or it was set in sprite `+0x64`. Set `Body.z` to the layer value and compensate the sprite scale and pick rect; see [Rule](#rule).
 * **A log line "native parallax = 1.0".** It read sprite `+0x64`, the untouched default. The layer value is in `Body.z`.
