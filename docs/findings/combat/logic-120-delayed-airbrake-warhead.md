@@ -29,7 +29,7 @@ When `FireShell` runs `case 0x46` (`0x1400322b0..0x140032760`):
 | `+0x1c0` | `meta` | `0x85` | `0x140032645` | Body metadata flags |
 | `+0x3c4` | `logic` | **`120` (`0x78`)** | `0x140032650` | `creatureLogic` id 120 |
 | `+0x3c8` | `logicActive` | `1` | `0x14003265a` | Runs `creatureLogic` each tick |
-| `+0x3cc` | `state` (`m_logic_i1`) | `0` (from ctor) | — | Starts in stage 0 |
+| `+0x3cc` | `state` (logic state counter; **not** an `m_logic_*` property) | `0` (from ctor) | — | Starts in stage 0 |
 | `+0x3d0` | `logicF1` (`m_logic_f1`) | **`1.2f`** (`0x3f99999a`) | `0x140032661` | Stage-0 countdown timer (s) |
 | `+0x3d4` | `logicF2` (`m_logic_f2`) | **`20.0f`** (`0x41a00000`) | `0x14003266b` | Linear drag (`+0x1dc`) applied after stage 0 |
 | `+0x3d8` | `logicF3` (`m_logic_f3`) | **`500.0f`** (`0x43fa0000`) | `0x140032675` | Explosive power (`+0x2dc`) armed after stage 1 |
