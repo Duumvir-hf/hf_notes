@@ -36,9 +36,9 @@ existing data directory, linked below rather than duplicated.
 | Topic | Reference |
 |---|---|
 | Frame and scene layers | [Overview](frame-overview.md), [pipeline](render-pipeline.md), [editor frame](editor-frame.md) |
-| Fonts and text | [Font inventory, metrics and samples](fonts.md) |
+| Fonts and text | [Font inventory, metrics and samples](fonts.md), [**rich-text directives and the inline `{animation=}` cell**](rich-text-cells.md) |
 | Images and resources | [Sprites, resource getters, `Media/Tex` texture bindings and the depth fields `Body.z` / sprite `+0x64`](images-and-sprites.md), [sprite blend flags and HUD opacity](sprite-blend-byte.md) |
-| Native controls | [Early construction evidence](gui-elements.md), [pre-combat screen](precombat-screen.md), [button states: normal, focus, clicked, checked](gui-button-states.md), [GUI shell initializer frame and HGBB shop](../docs/findings/engine/gui-shell-initializer-frame.md), [supplies-room hover, tooltips and depth](../docs/findings/engine/supplies-room-hover-tooltip.md) |
+| Native controls | [Early construction evidence](gui-elements.md), [pre-combat screen](precombat-screen.md), [button states: normal, focus, clicked, checked](gui-button-states.md), [**what a hand-built element must initialise**](native-gui.md#a-fresh-elements-uninitialised-fields-code-2026-12-14), [GUI shell initializer frame and HGBB shop](../docs/findings/engine/gui-shell-initializer-frame.md), [supplies-room hover, tooltips and depth](../docs/findings/engine/supplies-room-hover-tooltip.md) |
 | Custom GUI | [Implementation guide](custom-gui-implementation.md) (draw/click pipeline, struct offsets, bug causes), [reading `Gui_RenderElementPass`](render-element-pass-decompiler-notes.md), [automation view: fields, registry, click and input path](../docs/findings/gui-render/gui-layout.md) |
 | Strategic map | [Panel shake, the knob + shadow stack, sprite lightness and the cursor draw order](strategic-map-gui.md) |
 | Click routing | [GUI_ClickFunc](click-func.md), [archived analysis/corrections](click-func-analysis.md) |
