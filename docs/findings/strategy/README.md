@@ -5,6 +5,7 @@
 ## Campaign and engagement setup
 
 - [Enemy and campaign ship pools](enemy-ship-pools.md)
+- [Fleet altitude controls radar range](fleet-altitude-and-detection.md)
 - [Group counts (convoy / SG / tactical spawn counts)](group-counts.md)
 - [Level .seria scenario dispatcher](level-seria-dispatcher.md)
 - [Mercenary, Tarkhan, and reinforcement ships](mercenary-ships.md)
