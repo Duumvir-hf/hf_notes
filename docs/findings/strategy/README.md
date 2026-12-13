@@ -11,6 +11,7 @@
 - [Mercenary, Tarkhan, and reinforcement ships](mercenary-ships.md)
 - [Strategic missile target assignment](strategic-missile-target-assignment.md)
 - [End game](end-game.md)
+- [Cut "ill-conditioned bombs" event](ill-conditioned-bombs.md)
 
 ## Battle terrain
 
