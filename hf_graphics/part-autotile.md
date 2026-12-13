@@ -118,32 +118,73 @@ Tile families in `Media/Tex/Ships1.res`: `hull2x2_*` and `block2x2_*` (70x70), `
 1x1 uses `Part_ApplySideBackdrops` `0x140269fe0` (`ferma1x1_0N_back/front`, `hard1x1_0N_back/front`),
 and `MDL_FERMA2X1_01` has no tile group.
 
-## How a mod can inherit it
+## Applying the ferma behaviour by editing `parts.seria`
 
-`hf_autotile` (workspace `AI funnies\hf_autotile`) does this at the call site `0x14023a325`:
+No DLL is needed for the per-part (ferma) behaviour.
+Add two things to the target part's `Body` block in `Libraries/parts.seria`.
 
-- wrap the `CALL Ship_RefreshPartAutotiles`;
-- before the original call, for configured OIDs, write `Body+0x9bc` and, if there is no tile sprite,
-  add one with `Body_AddSprite` `0x14001be50` (`stage=3`, `speed=-1.0`, `flag=false`, index `-1`),
-  set `Sprite+0x70 = 1` and the scale (`Sprite+0x68/+0x6c`);
-- call the original;
-- for `fuel`-mode bodies, build a `begin/end/capacity` buffer with `New` and call
-  `Grid2D_EmitAutotileRectangles`.
+1. The group, in the field run before `m_oid` (the parser does not care about order, but vanilla
+   puts it here):
 
-`Body_AddSprite(Body*, int stage, char* name, float speed, bool flag, int insertIndex)` allocates
-the `Sprite`, sets its animation name and stage and loads the media; no manual `Sprite` construction
-is needed.
+```text
+m_tile_group=1
+m_tile_script=1
+```
+
+2. A tile sprite at the end of the part's `m_sprites` list:
+
+```text
+m_sprites=536870915
+{
+m_classname=Sprite
+m_code=536870915
+m_tile=true
+m_animation_name=hull2x2_01
+m_stage=3
+m_mask=0
+}
+```
+
+Family choice: `hull2x2_01` for 2x2, `block4x4_01` for 4x4, `block2x2_00` for the 2x2 command
+bridge. Do **not** copy the `m_scale` of a 4x4 part's back/front sprites onto the tile sprite:
+the vanilla tile sprite has no scale and uses the animation's own size.
+
+`m_tile_group` is only a key. Use `1` to connect to vanilla hull/trusses, `3` to connect to the
+vanilla `MDL_FUEL_02` tank, or a fresh number (for example `7`) to make a private group that only
+parts with the same number see. The part must be a direct child of the ship frame and have slots
+facing its same-group neighbours.
+
+### The fuel rectangle pass is not available from `parts.seria`
+
+`Ship_RefreshPartAutotiles` chooses the fuel path with a hard-coded OID test **before** the
+per-part branch:
+
+```text
+if (oid == "MDL_FUEL_02") -> collect for Grid2D_EmitAutotileRectangles
+else if (tileGroup != 0) -> per-part Body_CollectNeighbourParts
+```
+
+A different OID with `m_tile_group=3` still takes the per-part path; the group value does not select
+the algorithm.
+To give another part the rectangle pass you must be `MDL_FUEL_02` itself, rename the part's OID
+(which also changes its stats/slots and every ship that references it), or patch the OID comparison
+in code.
+`MDL_FUEL_02` is already the only part that needs it.
 
 ## Traps
 
 - `Body_CollectNeighbourParts` / `Body_FindSideNeighbourAtStep` match `tileGroup`, not OID. All
-  configured parts you want to connect must share a group; use a fresh group number to keep them
-  away from vanilla hull (group 1) or fuel (group 3).
+  parts you want to connect must share a group; use a fresh group number to keep them away from
+  vanilla hull (group 1) or fuel (group 3).
 - `Sprite_ApplyAutotileFrame` cuts at the **first** underscore. A name without an underscore, or an
   art family without the required suffixes, produces a blank tile.
-- `Grid2D_EmitAutotileRectangles` frees the vector buffer with the game's `free`; a Rust `Vec`
-  allocation is not safe there.
-- `m_tile_group` is serialized with the ship/design. A part changed in memory keeps the group after
-  the mod is removed, and the vanilla `Ship_RefreshPartAutotiles` will still retile its saved tile
-  sprite.
-- The call site is unowned in `docs/hooks.md` as of 2026-12-13.
+- 2x1 and 1x1 parts have no vanilla tile family. 1x1 uses `Part_ApplySideBackdrops`
+  (`ferma1x1_0N`, `hard1x1_0N`); do not give a 1x1 part a `hull2x2_*` tile sprite and expect it to
+  look right.
+- `m_tile_group` is serialized with the ship/design, so a part edited in `parts.seria` carries the
+  group into saved ships. Removing the edit later does not remove the group from an existing design.
+- `Grid2D_EmitAutotileRectangles` takes ownership of the vector buffer and frees it with the game's
+  `free`; any future code caller must allocate it with the game's `New` (`0x140334094`), not a Rust
+  `Vec`.
+- `m_tile_script` has no gameplay reader in 1.163; it is only carried by the serializer and the
+  Shipworks property editor.
