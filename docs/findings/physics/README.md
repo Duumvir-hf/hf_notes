@@ -20,5 +20,6 @@
 - [Box2D function map](box2d-function-map.md)
 - [Ship bodies, fixtures and breakup](ship-bodies-fixtures-and-breakup.md)
 - [Landing legs](landing-legs.md)
+- [Battle ground spawn](battle-ground-spawn.md): where a battle spawn ends, how to put a ship down with its gear deployed, and why only b2 bodies may be moved.
 
 Related: [Box2D simulator settings](../simulator/box2d-world-settings-for-sim.md), [contact damage and fire](../combat/contact-damage-and-fire.md).
