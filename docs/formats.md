@@ -93,6 +93,9 @@ The save file `Saves/Profile_N/profile.seria` serialises the `Profile` object (1
 | `enigmaSet1..4` `0x2b8..`, `enigmaKey1..12` `0x2c8..`, `enigmaGot1..12` `0x2f8..`, `enigmaTimer` `0x304` | the Enigma puzzle (12 keys, 12 "got" flags, a timer) |
 | `tadsRecord` `0x308`, `intelData` `0x30c`, `ant` `0x310` | TADS record, intel counter, a flag named `ant` (`restOfEventsPrologueAntIsaiah` is the prologue event handler) |
 | `charFear`, `charGerat`, `charRomani`, `charFaith`, `charRight`, `charForce`, `charWealth`, `charKindness` (ints `0x314..`) and the same eight `...Val` floats (`0x334..`) | `m_char_*`: the **eight player personality stats** (Fear, Gerat, Romani, Faith, Right, Force, Wealth, Kindness) as integer level and float value |
+
+* The int/float pair is not two copies of the same number: the int is the level, the float is an accumulator in level units. Event/LEVEL_/CHECK_ handling, NPC weighting and save-editing rules are in
+  [findings/strategy/worldview-traits.md](findings/strategy/worldview-traits.md).
 | `nextCreatureId` `0x358`, `nextHistoryDesign` `0x360` | id counters for new ships and saved designs |
 | `trigger` `0x398`, `unlocks` `0x3d8`, `strigger` `0x418`, `events` `0x458`, `arguments` `0x498`, `demoState` `0x4b0`, `demoLoot` `0x4b8`, `inventory???` `0x4d8` | the string/number trigger tables (`CreateTriggerVal` reads these; `TUTORIAL_*`, `ESCALTION_WARNING` live here), unlocks, events |
 | `mapSkyOffsetX/Y` `0x520/0x524`, `mapSkySteps`, `mapSkySeed`, `gameVersion` `0x548` | map sky, game version (written into the save) |

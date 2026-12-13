@@ -40,6 +40,7 @@ map-vessel tags `POSITION/COURSE/SPEED/ROUTE/ROUTE_TIME/CONTACT_*/CARGO/NEEDS` Â
   DISHONOR, EHUDA, EXECUTION, HEADS, HUSH_01, LEGEND_01, LOYALISTS, MONK_01, MURDER_01, NAME, PARTISANS_01, RADIORELAY, REVOLT, ROBE, SILO, SLAVERY_01/02, STEALING_01, TRAITOR). The **root name is in
   code**; branches/outcomes (`_YES`, `_NO_FAIL`, `_RES2`...) are reached by text scripts only. Consequence: existing events can be rewritten or extended freely, and new events can be hung on any original entry (that mod does it); only a new *random-event root picked by the game* would need code.
 * Outcome effects seen inside events (`<SCR=...|EFFECT=n>`): `MORAL`, `GOLD`, `FORCE`, `<NPC>=n` (loyalty), `FEAR`, `GERAT`, `DICE`, `LEVEL_FEAR`, `HUSH`, `WEALTH`, `CREW`, `RIGHT`, `WOUND`, `CRUELTY`, `INTEL`.
+  Worldview storage and the `m_char_*` / `m_char_*_val` pair: [findings/strategy/worldview-traits.md](findings/strategy/worldview-traits.md).
 
 ## New in 1.163 (strings only) [code]
 Ships: `Navarin Mk2`, `Navarin Mk3`, `Nomad Mk2`, `Lancer`, `Paladin`, `Titan`, `Gladiator LANCE`, `Egida`, `Novorossiysk`. New parts and items: `MDL_MISSILE_CLUSTER_SFW_01`, `ITEM_HARPOON`, `ITEM_AMMO_57MM_TANK`, `ITEM_KAZ_AMMO`, `MDL_FIGHTER_01`, `ANTENNA_PART`. Skirmish mode, captain hiring and hot-seat UI keys; full list: [version-differences.md](version-differences.md).
