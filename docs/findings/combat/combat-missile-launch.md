@@ -6,6 +6,12 @@ Status: **launch path found by reading plus in-game probes; one mod patch (burst
 * `MDL_MISSILE_01` ("R-5 ZENITH"): stats index **130** (Body `+0x188`), `m_category=16384` (0x4000), anti-ship module, `m_missile_explosive=300`, `m_missile_ap=30` [game]. Its `m_launched_*` stats feed the map-level missile code; it has no `m_weapon_caliber`, so it is not fired through `FireGuns -> FireGun -> FireShell` [code].
 * `FireGuns -> FireGun` (call at `0x140055a8c`) only fired ordinary guns in battle (stats 83, 88, 89, ammo slots 4, 1, 2) [game].
 
+## Which parts reach the anti-ship list, 2026-12-09 [V]
+`Creature_AccumulatePartStats` `0x140071380` splits the launcher parts by their **runtime logic id** `Body+0x3c4` (the part's `m_logic` in `parts.seria`), not by `m_category`:
+* `+0x3c4 == 1` (`0x140071982`) or `0x84` = 132 (`0x140071987`) -> `creature+0x13d8`, the anti-ship list that `AiShipTick` and the player's key 0x1012 walk. `MDL_MISSILE_01` is logic 1.
+* `+0x3c4 == 3` (`0x140071a3d`) -> `creature+0x13f0`, the anti-air interceptor list (`MDL_MISSILE_03` "R-9 Sprint" is logic 3).
+Both pushes are gated by `part+0x848 == 0` (launcher not engine-covered). `m_category=0x4000` (16384, "tactical missiles") is only the Stats category and does not decide either list, so `m_logic` governs both the launch list and the guidance block.
+
 ## The launch path [code, confirmed by effect in game]
 * AI ship tick `FUN_140062f90`, branch with a target (`param_1[0x163]`) at distance between `radius(target)+radius(self)+100` and 2000. A launch is tried only when the ship cooldown float **Creature `+0xd60`** (`param_1[0x1ac]`) is 0 and a per-tick roll passes: `(dt*0.0099 + 0.99) - n*0.0002*n < random`, n = entries in the launcher list (about 1% per tick); plus conditions `DAT_147fc6fe0`, `FUN_1402213e0`, `FUN_14021ccb0`. In mode `+0xd70` = 2 a per-target budget (map `DAT_147fc7550`, float at node `+0x28`) must be > 0 and drops by 0.7 per launch (`SUBSS`, float at `0x140354700`).
 * It loops over the launcher list **`+0x13d8`** (`param_1[0x27b..0x27c]`, stride 0x18, launcher part at entry+8) and calls **`FUN_14002ff60(launcher)` at `0x140065edb`** (`E8 80 A0 FC FF`) until one returns success (low byte of AL); then `+0xd60 = 2.0` (`0x140065efa`) and `break`. Hence one Zenith every few seconds per ship.
