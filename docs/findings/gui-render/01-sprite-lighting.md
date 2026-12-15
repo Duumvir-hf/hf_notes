@@ -29,7 +29,7 @@ the `Sprite` node field at `+0x114` is a stage or a HUD-marker id.
 | `0x140172aa0` | `Gfx_QuadRenderEx` | decompile | draw through `newValidHGE` |
 | `0x14008cd10` / `0x14008ce70` | `ShaderDefault_EmitQuad` / `EmitVerticesA` | decompile | 40-byte instance record, **no `+0x16c` read** |
 | `0x14008d880` / `0x14008ee80` / `0x140095b10` | `ShaderDeferringClose` / `…CloseAndPrebloom` / `ShaderLightingMap` `EmitVerticesA` | decompile | **all three read quad `+0x16c`** |
-| `0x1400830f0` / `0x140082f30` / `0x140083b50` | `D3DEngine_SubmitVertices` / `ApplyShaderAndTextures` / `checkD3DEngineStatus?` | decompile | current shader is per-batch at `engine+0x1a0` |
+| `0x1400830f0` / `0x140082f30` / `0x140083b50` | `D3DEngine_SubmitVertices` / `ApplyShaderAndTextures` / `D3DEngine_FlushAndRestoreDefaultShader` | decompile | current shader is per-batch at `engine+0x1a0` |
 | `0x1401b2320` | `handleLightShifts?` | decompile + xrefs | 30×20 light grid, callers, `lightPow` gate |
 | `0x1401680f0` | `Gui_DrawFlashOverlay` | decompile | per-element additive flash overlay |
 | `0x1402566c0` | `Gui_SetScreenShade` | decompile | shade globals |
@@ -702,7 +702,7 @@ Recorded only; nothing applied.
 | `0x1403c0e68` | unnamed | `MAP_POST_SCREEN_ON` | cbParam5, eased in `UpdateZoom` |
 | `0x143a11968` | unnamed | `SCREEN_SHADE_AMOUNT` | only writer `UpdateZoom` `0x14026b5a7` |
 | `0x143a1196c` | unnamed | `SCREEN_SHADE_MODE` | `Gui_SetScreenShade`, read at `0x14030db31` |
-| `0x140083b50` | `checkD3DEngineStatus?` | `D3DEngine_FlushAndRestoreDefaultShader` | releases the current shader, rebinds `engine+0x228` |
+| `0x140083b50` | `D3DEngine_FlushAndRestoreDefaultShader` | applied 2026-12-15 | releases the current shader, rebinds `engine+0x228` |
 | `0x140172ae0` | `setSpriteFields` | `Gfx_QuadSetColour` | style: game functions are `Subsystem_VerbObject` |
 | `0x140163640` | `Gui_DrawMotionBlurShape` | `Body_DrawShapeAtInterpolatedPosition` | draws one scaled shape and advances two offsets; no blur |
 | `0x1401b4490` | `Gui_ApplyLensDistortion` | `Screen_ApplyLensWarp` | warps a point; no GUI element involved |

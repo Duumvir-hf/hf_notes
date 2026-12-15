@@ -23,7 +23,7 @@ A plain-language overview for someone who has never done this. It does not re-de
 * The fonts and sprites are stock HGE objects (`hgeFont`, `hgeSprite`) modified by the game, so drawing needs no new engine knowledge, only the right moment. [code]
 
 ## 2. What a "seam" is
-The frame is drawn in **layers**: background, map, cockpit frame, glitch (distortion) effect, then the UI [observed from where the test labels landed, section 4]. Each renderer binds a render target, draws a layer into it, and then calls the **flush** function `0x140083b50` ([code], called `checkD3DEngineStatus_` in the editor context in [render-pipeline.md](render-pipeline.md)). After the flush the layer is on its way to the screen and the next layer is drawn on top.
+The frame is drawn in **layers**: background, map, cockpit frame, glitch (distortion) effect, then the UI [observed from where the test labels landed, section 4]. Each renderer binds a render target, draws a layer into it, and then calls the **flush** function `0x140083b50` ([code], called `D3DEngine_FlushAndRestoreDefaultShader` in the current program in [render-pipeline.md](render-pipeline.md)). After the flush the layer is on its way to the screen and the next layer is drawn on top.
 
 A **seam** is the place right after one of those flush calls (an `E8 rel32` call) where a mod can run its own code and draw text or a sprite. Which seam you pick decides what ends up above or below your drawing:
 * **Too early**: layers drawn later (cockpit frame, UI) paint over your drawing. Example: map seam M10 is hidden under the cockpit frame; the editor seam `0x140303fb4` is under the palette buttons. [game]

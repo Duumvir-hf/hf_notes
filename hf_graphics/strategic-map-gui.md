@@ -503,7 +503,7 @@ many times the overlay draws in a frame.
 | order | what | address |
 |---|---|---|
 | 1 | stage loop 1, stages `0x3c..0x45` | body transform at `0x14030d2e2` |
-| 2 | **M11**, `checkD3DEngineStatus_(engine, 1)` | `0x14030dae4` |
+| 2 | **M11**, `D3DEngine_FlushAndRestoreDefaultShader(engine, 1)` | `0x14030dae4` |
 | 3 | **screen-shade post-process**, two `D3DEngine_DrawVertices1` passes | `0x14030db31`–`0x14030ddcc` |
 | 4 | bloom / prebloom composite | `0x14030ddcd`–`0x14030de15` |
 | 5 | stage loop 2, stages `EDI..0x45` | body transform at `0x14030df2e` |
@@ -709,10 +709,16 @@ The centre is **not** the fleet's map position: it is `Player_GetAimPoint(fleet,
 
 `Player_GetAimPoint` returns a **screen** point, not a world one:
 
-* `ZOOM_LEVEL != 1` (the normal map): `Vec2_WorldToScreen(fleet+0x150, false, 1.0)`.
-* `ZOOM_LEVEL == 1` (high zoom): walks the fleet's sensor list (`fleet+0x288` / `+0x290`)
-  for the first entry with `+0x94` or `+0x90` set and returns `*(Vec2*)(entry_owner+0xa40)`;
-  with no such contact it returns `(0, 0)`.
+* `MAP_ZOOM_MODE` (`0x1403c11cc`) `!= 1` (the normal map):
+  `Vec2_WorldToScreen(fleet+0x150, false, 1.0)`.
+* `MAP_ZOOM_MODE == 1` (high zoom): walks the fleet's `MapShip` list (`fleet+0x288` /
+  `+0x290`) for the first entry with cell `+0x94/+0x90 == 0`, reads its `MapShipBody`
+  pointer at `MapShip+0x50`, and returns the cached screen point at
+  `MapShipBody.marker_screen_pos` (`+0xa40/+0xa44`); with no map body it returns `(0, 0)`.
+  That field is written each high-zoom frame by `Hud_MarkerRenderLayerTimeFade`
+  (`0x1402fcbd6`/`0x1402fcbde`) for `logic == 0x5208` after adding the
+  `Gfx_WorldToScreenShaken` parallax offset. It is the drawn per-ship marker screen
+  position, not a tracked sensor contact.
 
 The call, argument by argument (read from the disassembly, the decompiler's parameter mapping
 of this call is wrong):
@@ -745,29 +751,41 @@ is the lead reticle under the cursor, not part of the radius. The function also 
 `Player_GetAimPoint` for the selected escadra, with the same style, width, zoom flag and
 clip rect, and with the same two colours.
 
-### Why that centre is wrong for a mod, and what to use instead
+### Marker projection, parallax and the native range circles
 
-Two things make `Player_GetAimPoint` a poor centre for a mod's own ring:
+See [strategic-map-draw-pipeline.md](strategic-map-draw-pipeline.md) for the reusable
+"put an element on the strategic map" recipe (frame order, seams and projection), and
+[n7-map-marker-projection.md](../docs/findings/gui-render/native/n7-map-marker-projection.md)
+for the full address/formula breakdown. In short:
 
-* **High zoom** returns the tracked sensor contact's aim point (`owner+0xa40`), not the ship.
-* **A fleet in the air** is not drawn at `fleet+0x150`. `UpdateStrategicFleet`
-  (`0x140111ff0`) moves the fleet's own icon body (`fleet+0x2c0`, created with `CreateShell`,
-  stage `0x3c`) to `fleet+0x150` every frame, but while the fleet is airborne it also keeps a
-  list of **per-ship map bodies** at `fleet+0x288` (sentinel head; count at `+0x290`) and calls
-  `MapShipBody_FollowRoute` (`0x1401186a0`) on each node's `+0x10` — the loop at
-  `0x140113c30`..`0x140113c55`. That function steers the `Body` at `MapShipBody+0x50` toward
-  the fleet's cell with a turn-rate limit and a **20-unit step clamp**, so the drawn ships trail
-  the logical position while the fleet flies. Once the fleet has landed,
-  `MapShipBody_ClearOwnerList` (`0x1400f0f00`) deletes the members, frees the nodes and resets
-  the sentinel, so the list is empty on the ground.
+* At high zoom (`MAP_ZOOM_MODE == 1`) both the `MAP_ESCADRA` GUI marker
+  (`0x14030d364`–`0x14030d403`) and the per-ship `MapShipBody` markers add the
+  `Gfx_WorldToScreenShaken` (`0x140216bb0`) offset. Its `cameraDistance` comes from
+  `MapShipBody_GetAdjustedDepth` (`0x1400f5200`, vtable `+0x1d0`): `Body.z (+0x90c)` minus
+  linked escadra altitude (`+0x168`) / 9000 × 0.3. The offset is relative to the shaken view
+  centre, so it changes as the camera pans; `Hud_MarkerRenderLayerTimeFade` (`0x1402fc890`)
+  caches the final per-ship screen point in `MapShipBody.marker_screen_pos (+0xa40)`.
+* `displayLables` (`0x14010a980`) draws the white radar/FCR circle and cyan range circle
+  around the projected **raw world anchor** (`fleet+0x150` for self intel), with divisor
+  `1.3` in high zoom and `1.0` otherwise, and **without** the parallax offset. Its radius is
+  computed in screen pixels from the projected `anchor + (range, 0)` point and passed with
+  zoom flag `0`.
+* The per-ship map list at `fleet+0x288` / `+0x290` is built by `Escadra_BuildMapShips`
+  (`0x1400fe400`), steered by `MapShip_FollowRoute` (`0x1401186a0`), and emptied by
+  `Escadra_ClearMapShips` (`0x1400f0f00`). It can trail the logical position and its lead
+  cell can carry a formation offset, so following it or its cached screen point does not
+  match the displayLables circles.
+* `hf-ccu` v0.4.9 mirrors `displayLables`: project `fleet+0x150` with divisor `1.3`/`1.0`
+  for the ring centre and arrow origin, divide the ring world radius by the same divisor,
+  and submit **before** the map `ps_fisheye` pass (hook `0x14030d620` before its original
+  flush) so the ring/arrow share the native markers' barrel warp as well as `ps_main`.
 
-A mod that wants the ring on the ship therefore reads the first node of `fleet+0x288`
-(`node+0x10` → `MapShipBody`, `+0x50` → `Body`, position at `Body+0x128` / `+0x12c`), falls back
-to `fleet+0x150` when the list is empty, and projects the point itself with
-`Vec2_WorldToScreen(point, false, 1.3 if ZOOM_LEVEL == 1 else 1.0)` — `hf-ccu` v0.3.44 does
-exactly this. The ring's screen radius is `world_radius * [0x1403c11c4]`, the float
-`Gfx_DrawCircleClipped` multiplies by; `ZOOM_LEVEL` (`0x1403c11cc`) is the mode int the
-projections test, not that multiplier.
+**2026-12-15 note:** `ps_fisheye` (`0x14030d68d`, technique `+0x128`) runs at the
+stage-`0x3d` boundary after the flush at `0x14030d620`, warping pre-fisheye target
+`0x14800ee78` into `0x14800ee48`. `ps_main` (`0x14030d9b0`, technique `+0x118`) runs in
+the stage-`0x3e` block after the flush at `0x14030d935`, before the loop resumes at
+`0x14030d727` for layers `0x3f..0x45`. CCU v0.4.9 hooks `0x14030d620` and submits before
+its original flush so shelling visuals receive both passes.
 
 ## Unknowns
 

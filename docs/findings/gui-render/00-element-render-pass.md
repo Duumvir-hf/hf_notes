@@ -415,7 +415,7 @@ disappears when it runs.
 0x14030d73b      loop-1 exit test (CMP EDI,0x46)
 0x14030d9b0    map post-process ps_main (ShaderMapPostProcessing: brightness/contrast/glitch/screen_on)
 0x14030d9b5    MAPMODE_FLEET re-drawn, after the map post
-0x14030dae4    M11 seam  checkD3DEngineStatus_(engine, 1)
+0x14030dae4    M11 seam  D3DEngine_FlushAndRestoreDefaultShader(engine, 1)
 0x14030db24    screen-shade gate [0x14801fd0b]
 0x14030db31    shade pass, mode [0x143a1196c] 1 or 2
 0x14030ddcd    bloom/prebloom composite (gate [0x14801fd00] at 0x14030ddec)

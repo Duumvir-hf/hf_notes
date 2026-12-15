@@ -40,6 +40,15 @@ calls the shader vtable `+0xa8`, then `0x14030d9b0` calls `Gfx_DrawOverlaySprite
 HLSL at `Shaders/MapPostProcessing_ps.hlsl` names `+0x118` `ps_main` and declares
 `brightness`, `contrast`, `glitchPower`, `isOffsetY`, `screen_on`.
 
+**2026-12-15 correction (re-read of `VideoTask_RenderMapScene`):** rows 4–8 are not one
+straight line after the full stage loop. The stage-`0x3d` boundary runs the flush at
+`0x14030d620`, then bloom, then `ps_fisheye` (technique `+0x128` at `0x14030d68d`, pre-warp
+target `0x14800ee78` -> `0x14800ee48`). The stage-`0x3e` cursor-tooltip block then runs the
+flush at `0x14030d935`, bloom, `ps_main` (`0x14030d9b0`, technique `+0x118`,
+`0x14800ee48` -> `0x14800eeb8`), and the `MAPMODE_FLEET` re-draw (`0x14030d9b5`), before
+jumping back to `0x14030d727` to continue layers `0x3f..0x45`. Details and the projection
+notes: [n7-map-marker-projection.md](native/n7-map-marker-projection.md).
+
 Evidence for step 8: the `LEA RCX, [0x14036d050]` at `0x14030d9b5` is the ASCII string
 `MAPMODE_FLEET`; the block draws that element with `Gfx_RenderQuad` at `0x14030da51`.
 It sits **between** the post and M11, so the game itself excludes one vanilla panel

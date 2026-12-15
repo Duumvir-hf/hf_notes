@@ -16,6 +16,7 @@ the **native** owner of each state and the native way to attach the overlay art.
 | [n4-panel-composite.md](n4-panel-composite.md) | Why the native knob child is under `MAPMODE_FLEET`, the panel composite, and shading |
 | [n5-cursor-landing.md](n5-cursor-landing.md) | Cursor vs the M11 button, and the post-landing button state |
 | [n6-native-mapmode-children.md](n6-native-mapmode-children.md) | Native `MAPMODE_FLEET` knobs, counter and button: return hook, shell order, layers and input |
+| [n7-map-marker-projection.md](n7-map-marker-projection.md) | Strategic-map marker parallax (`Gfx_WorldToScreenShaken`), `MapShipBody.marker_screen_pos`, `Player_GetAimPoint`, `displayLables` range circles and `MISSILE_MARK` arrow |
 | [annotation-functions.md](annotation-functions.md) | Implemented function names, plates and vtable-slot labels from `custom_gui_agent_guide.md` |
 | [annotation-structs.md](annotation-structs.md) | Implemented `Body`/`GUI` field names/types from the guide, with conflicts/skips |
 

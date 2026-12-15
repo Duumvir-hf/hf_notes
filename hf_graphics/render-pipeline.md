@@ -82,7 +82,7 @@ Crate `hf_draw_test` (local git, commit `45b477c`, no remote; built DLL installe
 |---|---|---|
 | `0x140303faf` | `0x1400835a0(rcx=[0x143a13950], rdx=R13, r8=0, r9b=1)` | bind target R13 |
 | `0x140303fb4` | `0x1400d4380` | **label pass** |
-| `0x140303fc2` | `0x140083b50(rcx=[0x143a13950], dl=1)` | flush / status check (`checkD3DEngineStatus_`) |
+| `0x140303fc2` | `0x140083b50(rcx=[0x143a13950], dl=1)` | flush / default-shader restore (`D3DEngine_FlushAndRestoreDefaultShader`) |
 | `0x14030402e` | `0x140083450(rcx=[0x143a13950], rdx=[0x143a13a20], r8=R13, r9=[0x14800eed8], 0)`, gated by byte `[0x1403bd0a0]` | looks like draw-target-through-shader / composite [guess] |
 
 The whole bind, labels, flush block is skipped when byte `[0x1403bd09f]` is 0 (`JZ` at `0x140303f9d`). That byte has only **read** xrefs (`0x140303f96` in the editor renderer, `0x14030c673` in the campaign renderer `0x14030a6b0`, `0x1403124b8` in `0x14030f250`), no writer, and is 1 in the process dump together with its neighbours `0x1403bd098`..`0x1403bd0a3` (all 1) [code]. So it is a static "layer enabled" flag, not a UI-hide toggle, and the block runs in the editor every frame; the neighbouring flags are probably per-layer switches [guess].

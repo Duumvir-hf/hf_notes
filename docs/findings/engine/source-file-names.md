@@ -38,7 +38,7 @@ Read with a read-only Ghidra script. Entry addresses are listed; the current Ghi
 | Body.h (`0x140352cf0`) | 1 | `0x140048080` |
 | Body.cpp (`0x140353d08`) | 41 | `0x14001b5d0`, `0x14001baf0`, `0x14002bb50`, `0x14004b010` (Reflect), `0x14004b330`, `0x14004b530`, `0x14004edd0` (CreateShell), `0x140051760`, `0x140051850`, `0x140051c40`, `0x140051e20`, `0x1400520b0`, `0x1400521f0`, `0x140054040`; plus 16 refs from undefined code (`0x140019ca5`, `0x14001b3fc`..`0x14001ba08`, `0x14001c034`, `0x14004a94d`..`0x14004abc2`) |
 | Creature.cpp (`0x140355078`) | 4 | `0x14006ef10` (CreateSpriteCreature), `0x14006f010` (CreateSprite), `0x140078b40` |
-| D3DEngine\D3DEngine.cpp (`0x140356860`) | 5 | `0x140082f30`, `0x1400830f0`, `0x140083b50` (checkD3DEngineStatus?, the flush call used by the seam work), `0x140083ed0` (InitD3DEngine?) |
+| D3DEngine\D3DEngine.cpp (`0x140356860`) | 5 | `0x140082f30`, `0x1400830f0`, `0x140083b50` (`D3DEngine_FlushAndRestoreDefaultShader`, the flush call used by the seam work; formerly `checkD3DEngineStatus?`), `0x140083ed0` (InitD3DEngine?) |
 | Editor.cpp (`0x14035ba20`) | 9 | `0x1400bbbf0` (memcmp_editor), `0x1400d2a10` (EDITORCPP), `0x1400da8b0` |
 | Escadra.cpp (`0x14035f528`) | 19 | `0x1400e6aa0`, `0x1400eab10`, `0x1400eb460`, `0x1400f1940`, `0x1400f3700`, `0x1400f3860`, `0x1400f3c10` (validateMissileFloats?), `0x1400f4070`, `0x1400f48c0`, `0x1400f4a20`, `0x1400f9460`, `0x140111ff0` (the fleet update that docks/refuels, see [mods/refuel.md](../../mods/refuel.md)); plus 2 refs from undefined code (`0x140117d9b`, `0x140117dee`) |
 | FX.cpp (`0x140360b50`) | 1 | `0x140122e10` (cosf_specialFX?) |
@@ -52,7 +52,7 @@ Read with a read-only Ghidra script. Entry addresses are listed; the current Ghi
 
 Interpretation:
 - [game] All four screen renderers and the scene dispatcher reference VideoTask.cpp, so the rendering code of [render-pipeline.md](../../rendering/render-pipeline.md) lives in VideoTask.cpp.
-- [game] The flush `0x140083b50` is in D3DEngine.cpp. Ghidra names it `checkD3DEngineStatus?`; it is the engine-status check the assert strings belong to, so "flush" is our working name [guess].
+- [game] The flush `0x140083b50` is in D3DEngine.cpp. It was formerly named `checkD3DEngineStatus?`; Ghidra now names it `D3DEngine_FlushAndRestoreDefaultShader` (2026-12-15).
 - [game] The refuel code `0x140111ff0` is in Escadra.cpp (fleet).
 - [game] GUI_ClickFunc `0x14012f120` is in Gui.cpp.
 
