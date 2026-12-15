@@ -127,6 +127,17 @@ Map zoom levels live in the integer `MAP_ZOOM_MODE` at `0x1403c11cc` (campaign m
 `CalcZoom` `0x14024f170`). To show an element only at the two closest levels, test
 `MAP_ZOOM_MODE == 1 || MAP_ZOOM_MODE == 2`.
 
+### Native `MISSILE_MARK` arrow (cursor-aligned)
+
+`MISSILE_MARK` is an ordinary map `Gui` element whose content is drawn by
+`Gui_RenderElementPass` row 14 (`0x1401522c2`) during the stage-loop GUI pass after
+`ps_main`, in raw screen coordinates: origin `Vec2_WorldToScreen(fleet+0x150, false, 1.0)`,
+target projected from the marker's world position (divisor `1.3` in `MAP_ZOOM_MODE == 1`),
+line primitives via HGE vtable `+0x2c8`. The cursor is stage `0x45`, also post-`ps_main`. A
+mod arrow submitted before `ps_fisheye` gets its tip barrel-warped while the cursor does not,
+so it visually misses the cursor; draw cursor-pointing overlays at a post-`ps_main` seam
+(e.g. the `0x14030da75` flush before layers `0x3f..0x45`) and use raw screen coordinates.
+
 ### Primitives that enter the batch
 
 Use existing renderers; never switch target or shader:
