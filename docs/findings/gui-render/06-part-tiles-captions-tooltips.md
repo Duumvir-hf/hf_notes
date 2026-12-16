@@ -38,7 +38,7 @@ What the body needs, in the order it reads them `[code]`:
 |---|---|---|
 | parent/master | element `+0x88` | must be non-null or the body exits (`0x14014fcd0`) |
 | the item body | element `+0xbc0` | must be non-null (`0x14014fcd9`); this is the part the tile describes |
-| font | element `+0xd88` name, `+0xda8` scale, `+0xdac` blend | `Font_SetupByName 0x1401a8710` at `0x14014fcc8`; a null result exits |
+| font | element `+0xd88` name, `+0xda8` scale, `+0xdac` glyph param | `Font_SetupByName 0x1401a8710` at `0x14014fcc8`; a null result exits |
 | opacity | element `+0x98c` (computed) | `*255` into the text alpha (`0x14014fcf4`, constant `0x140354888`) |
 | screen position | element `+0x95c` / `+0x960` | the cached projected pair, not the authored `+0x128/+0x12c` |
 | caption key | item `+0x190` (`m_oid`) | if the custom-name length at item `+0x408` is non-zero, the custom name at `+0x3f8` is used instead (`0x14014fd13`) |
@@ -108,10 +108,12 @@ Cyrillic letter is **one** byte here, not two.
 
 Evidence:
 
-* Every shipped `.fnt` declares 256 codes (`fixed_16` 224), and **64 of them are non-empty Cyrillic
-  glyphs at `0xC0..0xFF`**; measured 2026-12-14 on `flash_large`, `flash_large_shadow`,
-  `dinpro_14_reg`, `fixed_16`, `vcr_14` `[measured]`. `hf_graphics/fonts.md`'s "ASCII only, no
-  Cyrillic" table counted only the quoted ASCII `Char=` lines; that section is corrected there.
+* The 53 full-layout `.fnt` fonts declare either 256 codes (10 fonts) or 224 codes covering
+  `0x20..0xFF` (42 fonts), plus `B52_26` with 223; each has **64 non-empty Cyrillic glyphs at
+  `0xC0..0xFF`** (measured 2026-12-14 on `flash_large`, `flash_large_shadow`, `dinpro_14_reg`,
+  `fixed_16`, `vcr_14` `[measured]`). The other 6 fonts are ASCII/digit-only. `hf_graphics/fonts.md`'s
+  "ASCII only, no Cyrillic" table counted only the quoted ASCII `Char=` lines; that section is
+  corrected there.
 * The stock tile draws its localized caption with `Text_DrawRotatedLabel` straight from the map
   value, and the captions read correctly in game (`БОЛЬШИЕ КАЮТЫ`, `МАЛЫЕ`) `[game]`.
 * The executable also contains a UTF-16 source table (e.g. `БОЛЬШИЕ` as UTF-16LE at file offset
