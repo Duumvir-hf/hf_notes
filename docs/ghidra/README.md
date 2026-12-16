@@ -8,6 +8,7 @@ Raw TSV/JSON datasets are preserved byte-for-byte. Paths quoted inside historica
 
 | Date | Entry point | Supporting evidence |
 |---|---|---|
+| 2026-12-16 | [Change log](2026-12-16/ghidra-changes-2026-12-16.md) | `Creature` hull-size fields renamed: `+0x1840 m_bounds_center`, `+0x1848 m_bounds_size` (was `m_tele_b`), `+0x1850 m_bounding_radius` (was `m_tele_r`); plate notes preserve the old names |
 | 2026-12-15 | [Change log](2026-12-15/ghidra-changes-2026-12-15.md) | Strategic-map marker projection notes plus renames/plates: `Escadra_BuildMapShips`, `Escadra_ClearMapShips`, `MapShip_FollowRoute`, `MapShipBody_GetAdjustedDepth`, `D3DEngine_FlushAndRestoreDefaultShader`; `MapShipBody.marker_screen_pos` field |
 | 2026-12-13 | [Change log](2026-12-13/ghidra-changes-2026-12-13.md) | Read-only pass, nothing written to the program: current strategic-map GUI names (`GUI_HandleWheel`, `GUI_WheelFunc`, `GUI_initializeFleetMapGui`, `Map_RenderSky`, `Screen_UpdateLevelSeria`, ...), the force-decompiled wheel dispatcher, and three stale plates left to fix. [Seria decompile](2026-12-13/seria/README.md) |
 | 2026-12-07 | [Change log](2026-12-07/ghidra-changes-2026-12-07.md) | Read-only pass, nothing written to the program: strategic-map panel shake (`Gui_ApplyMapModePanelShake`), the `radio_switch_01_sh` + `radio_switch_01` stack, and the `Mapmode2` lightness question |
