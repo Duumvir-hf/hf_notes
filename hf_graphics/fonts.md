@@ -12,6 +12,24 @@ Everything about the game's bitmap fonts: where they are defined, every font's m
 Every font is plain ASCII `0x20`-`0x7E` (95 glyphs; `B52_26` and `impact_24` have 94) with **no Cyrillic or other glyphs**, except three digit-only fonts: `dinpro_200_black` (digits, `|`, `.`; cells about 138x199 px), `nixies_30` (digits and space, 30x54 cells) and `radio_20` (digits and space, 19x21 cells).
 So the editor's Cyrillic stats panel text is **not** drawn with these fonts through this path; how localised and Cyrillic text is drawn is unknown. Text drawn through the `hgeFont` path (hints, mods) must be ASCII.
 
+> **Correction, 2026-12-14 [measured, code].** The "no Cyrillic glyphs" premise above is
+> wrong as a statement about the `.fnt` files: the 53 full-layout fonts declare either **256
+> codes** (10 fonts, e.g. `flash_large`, `flash_large_shadow`, `dinpro_14_reg`, `vcr_14`) or
+> **224 codes covering `0x20..0xFF`** (42 fonts, e.g. `fixed_16`), plus `B52_26` with 223; each has
+> **64 non-empty Cyrillic glyphs at codes `0xC0..0xFF`**. The other 6 fonts are ASCII/digit-only
+> (`dinpro_200_black` 12, `nixies_30` 11, `radio_20` 11, `dinpro_80_black` 95, `fun_crayon` 95,
+> `impact_24` 94). The table below counted only the quoted ASCII `Char=` lines, which is why it
+> reports 95. The entries are hex (`Char=C0`..`Char=FF`) with real rects, 6-11 px wide in
+> `flash_large_shadow`.
+> Localized text is **single-byte CP1251 glyph codes**: `Gui_LookupStringByKey 0x1401ae090` returns
+> them for a key such as a part's `m_oid`, and `Text_DrawRotatedLabel 0x14016eb40` /
+> `Text_DrawRichLabel 0x140169420` draw byte per byte. Do not UTF-8-decode or re-encode these
+> strings; a Cyrillic letter is one byte. The stock cargo tile caption is `flash_large_shadow` and
+> reads correctly in game. Details, gates and the part-tile recipe:
+> [`findings/gui-render/06-part-tiles-captions-tooltips.md`](../docs/findings/gui-render/06-part-tiles-captions-tooltips.md).
+> Still open: which fonts the stats panel and other Cyrillic screens use (the glyphs exist in all
+> full-layout fonts, so the font choice is not the constraint).
+
 ## All fonts, metrics [code]
 Max glyph cell height is the tallest `Char` height in the `.fnt` (the runtime `fHeight` at `font+0x1008` was not read).
 
@@ -166,7 +184,7 @@ The editor label pass (`0x1400d4380`) asks `0x1401a8710` for these fonts, all at
 1. Get the font: `font = GetFont(*(0x143a119e8), name)` (`0x1401703e0`).
 2. Style it, either through `0x1401a8710(name, scale, blend, colour)` or by writing `+0x100c` scale, `+0x1020` colour, `+0x1028` blend yourself. Fonts are **shared objects** that every caller restyles before use, so save the three fields first and put them back after drawing.
 3. Draw: `0x14016eb40(font, x, y, align, text, null, null, 0, 0.0)` with `align` 0 left, 1 right, 2 centre. Coordinates are the 1920x1080 frame, `y` is the top of the line.
-4. Text is **ASCII only**; `\n` and `@` break lines (replace `@` in user text), and a NUL ends the text.
+4. Text is **single-byte glyph codes**: ASCII is the safe subset, and CP1251 Cyrillic (`0xC0..0xFF`) is present in every full-layout font (see Charsets above). `\n` and `@` break lines (replace `@` in user text), and a NUL ends the text.
 5. Drawing only shows while the scene is rendered: use the editor label-pass hook at `0x140303fb4` (see [render-pipeline.md](render-pipeline.md)).
 
 ### Recipe that matches the game's own yellow labels [game, hf_ally rel.19 to rel.23, user-confirmed "looks GOOD"]

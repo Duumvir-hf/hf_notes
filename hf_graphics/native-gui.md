@@ -134,6 +134,10 @@ once covered the screen with a large paper texture. Start with known small
   their ship. Do not use one-time build positions or stale slot-to-ship mapping.
 - Set state to 0 only for positively identified owned live controls on exit;
   do not free arbitrary GUI nodes. Revalidate on re-entry and after RETRY/rebuild.
+- **Do not rebuild a list just to change a row's number while that row can be hovered.** The
+  row's own hover-leave closes its part-info card (`Body_ClosePartInfoPanel`), so a body freed
+  under the cursor strands the card on screen. Write the displayed field instead; see
+  [part tiles, captions and the stuck card](../docs/findings/gui-render/06-part-tiles-captions-tooltips.md).
 - Seam-drawn labels bypass native GUI occlusion. Existing pre-combat code gates
   them for `ROLL_DESK` and `QUIT_BLACK`. Prefer native text controls when
   participation in native layering is desired.
