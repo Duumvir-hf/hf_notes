@@ -38,8 +38,9 @@ the folder string). It enumerates **`Media/Tex/*.png`** (non-recursive), then ru
 (`0x140170b90`, passed to `_vcomp_fork` at `0x1401718b2`) which loads each image through
 `TextureSingle_CreateFromMemory` (`0x1400852b0`). That helper passes a null load-info pointer to
 `D3DX11CreateTextureFromMemory` and creates a shader resource view of the resulting texture.
-The loader parses the filename's trailing integer with `atoi`, subtracts one, and collects the
-individual texture pointers and shader resource views in parallel arrays (`0x140171aec`–`0x140171b10`).
+The loader strips the filename's last character, parses that single character with `atoi`, subtracts
+one, and collects the individual texture pointers and shader resource views in parallel arrays
+(`0x140171ae7`–`0x140171b10`); the tree key is the stem before that last character.
 
 * all 42 files in the reported 2026-11-29 sample were **4096 x 4096**, including mod art.
   `TextureArray_GetFixedDimension` (`0x140170b80`) returns
@@ -79,6 +80,72 @@ Point `filename` at any path - the file only has to exist where the HGE file loa
 ## Custom icons: prefer `Media/Tex_Extra` over the 4096 atlas [game, 2026-12-02]
 
 `Midground6` can be claimed by another mod, and the next free `Media/Tex` include, **`Media/Tex/Midground7.res`**, was tried for the HGBB icon with a 4096 x 4096 atlas. That route produced a **black square**. The same art in **`Media/Tex_Extra`** as a plain 64 x 64 PNG (`Texture HGBB_TEX` + `Animation HGBB_ICON`, `rect = 1,1,53,54`, `hotspot = 26,27`) rendered correctly; `Extra.res` is already included from `media.res` line 1. The 64 x 64 animation draws at texture size, so scale it by `53 / 64` for a native 53 px icon, multiplied by the icon's depth so it keeps that size (1.8 for the supplies-room crate, in game at CCU v0.2.67; see [Depth fields](#depth-fields-bodyz-and-sprite-0x64)). See the [supplies-room hover/tooltip note](../docs/findings/engine/supplies-room-hover-tooltip.md#custom-icon-texture) for the resource block and why a black custom animation is a texture/resource failure, not a transform failure.
+
+## What an `Animation` block sets on the live object [code, 2026-12-14]
+
+`ResManager_GetAnimation` (`0x140170230`, the game's `loadMediaByName_`) is
+`CopyNameIntoMedia_(media, 8 /*RES_ANIMATION*/, name)` followed by the descriptor's vtable `+8` =
+`URAnimation_CreateObject` (`0x140178d50`): `New(0x1c8)`, then
+`URTexture_EnsureCreated(media, descriptor+0xa0 /*the texture name*/, descriptor+0x88 /*resgroup*/)`, then
+`hgeAnimation_Constructor(quad, texture, frames descriptor+0x158, fps descriptor+0x15c, rect/hotspot
+floats)`, then:
+
+| write | from |
+|---|---|
+| `setSpriteFields(quad, colour, -1)` | descriptor `+0x14c` |
+| quad `+0x16c` (the "ambient"/glyph float) | descriptor `+0x150` |
+| **quad `+0x168` (the blend flags, [sprite-blend-byte.md](sprite-blend-byte.md))** | descriptor `+0x148` |
+| `originX` / `originY` (the hotspot) | descriptor `+0x140` / `+0x144` |
+| `Gfx_QuadSetFlip` | descriptor `+0x154` / `+0x155` |
+| `hgeAnimation_SetMode` | descriptor `+0x160` |
+
+The object is cached at descriptor `+0x90`, so every later lookup of the same name returns the same
+live animation: a mod that appends a handle to an element vector keeps a pointer to *this* object, and
+releasing the resource (`URAnimation_Release 0x1401789a0`) invalidates it. Descriptor layout:
+`+0x88` resgroup, `+0x120..0x13c` the rect, `+0x140/+0x144` hotspot, `+0x148` blend, `+0x14c` colour,
+`+0x150` glyph float, `+0x158` frames, `+0x15c` fps, `+0x160` mode, `+0xa0` texture name, `+0x90`
+cached object.
+
+Consequence: blend and colour are **data**, not code defaults. A block with the vanilla key set gives
+the vanilla blend; a two-frame or reverse-mode block would change `hgeAnimation_SetMode`'s argument,
+which nothing in the vanilla `Media/Tex` art seems to exercise beyond `frames = 1`.
+
+## A `Media/Tex` `Texture` name ending in a two-digit number gives an unusable animation [game, 2026-12-14]
+
+A new `Media/Tex/Static10.png` (a purpose-made 4096² canvas with the art at 1:1, exactly the recipe
+above) plus a `Texture Static10` block and six `Animation` blocks pointing at it produced **nothing on
+screen and no error**: `GUI_LayoutText` laid the cells out with the correct 80 x 54 metrics (so the
+animation object existed and its extents were read), the cell's quad was submitted, and no
+`MessageBoxA("Texture not found")` appeared. Moving the *same six blocks* onto the shipped **`Static9`**
+(pasting the art into `Static9.png` at the same coordinates) made them draw immediately, with no code
+change and no other edit [game].
+
+That is not "new files are banned": `hf-dynamic-hud` ships its own 4096² canvas in `Media/Tex` and draws
+it (see above), and `Midground7` + a 4096 atlas drew a **black square**, i.e. a texture that existed but
+sampled wrong. The distinguishing property here is the **name**. Two separate parses key on it:
+
+* `Texture_LoadAllFromFolder` (`0x140170e30`) keys its tree by the file stem with the **last single
+  character stripped** (`Static9.png` → `Static`), and takes only that last character as the numeric
+  suffix: `atoi(<last character>) - 1` indexes its parallel texture/SRV arrays
+  (`0x140171ae7`-`0x140171b10`);
+* the runtime getter `URTexture_EnsureCreated` (`0x140170420`) does **not** simply return the loaded
+  wrapper: on its hit path it strips the name's last character, searches the texture tree for the
+  stripped key, and returns `node->+0x40[atoi(<last character>) - 1]` with **no bounds check**
+  (`0x1401704ca`-`0x14017052d`).
+
+So the arithmetic is pinned down: the suffix is **one character**, not the full trailing integer. A
+two-digit suffix such as `Static10` parses as suffix `0` → index `-1`; names with the same stripped key
+and last digit (`Static1`/`Static11`, or anything ending in `0`) collide or go negative. (`Background10`
+and `Static10` are listed as `Include`s in `Media/media.res`, but vanilla 1.163 ships no such files, so
+they never reach this code.) The practical rules are solid:
+
+* **do not invent a `Media/Tex` `Texture` name that ends in a multi-digit number or in `0`**; reuse a
+  shipped atlas name (paste the art into its PNG), use an unused single-digit `1..9` suffix, or use a
+  name with no trailing digits (the `hf-dynamic-hud` route);
+* `Media/Tex_Extra` is the other working route and is now confirmed twice (CCU's `HGBB_ICON` in a rich
+  label, 2026-12-02, and the correction above: the "candidate, untested" line there is now tested);
+* if a cell draws nothing while the animation's `rect` metrics are correct, suspect the texture wrapper
+  before the label — see [rich-text-cells.md](rich-text-cells.md).
 
 ## `hotspot = 0,0` is replaced by the rect centre [game, 2026-11-29]
 

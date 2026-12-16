@@ -155,3 +155,55 @@ covered. This audit did not check current upstream HEAD or change dependencies.
 Before actual library implementation, review upstream and the chosen pinned
 revision. Raw scalar/pointer reads do not transfer native ownership; never
 read an owning GUI/string/vector/Link into a Rust value or use Rust drop on it.
+
+## A fresh element's uninitialised fields [code, 2026-12-14]
+
+`New` (`0x140334094`) is `malloc` plus a `_callnewh` retry loop: it does **not** zero [code]. The
+constructors write a finite field list, not a memset:
+
+* `GUI_DefaultConstructor 0x14012a910` — the `Body` base, the GUI vtable, the string members
+  (`guid`, `valueStr`, `text`, `note`, `str`, `fontname`, `backname*`, `forename`, `bagetname`,
+  `guiS1..3`, `unknown_0cc8/0dd0`, `alarmSpriteName`), the two vectors at `+0xd28`/`+0xd58` (0x40
+  bytes zeroed), `textShiftX/Y`, `+0xdc4`, `field68_0xdf0`, the alarm position.
+* `Body_Constructor 0x140015ed0` — its own finite list of `Body` fields; it never touches any
+  `+0x9xx`/`+0xa14`/`+0xca4` GUI field.
+* `Body_ConfigureGuiShell 0x14016a350` (vtable `+0x2c0`) — identifier `+0xa40`, text `+0xca8`, the
+  three backnames `+0xab8/+0xad8/+0xaf8` (`+0xb18` is `backnameChecked` and is not written here),
+  font name `+0xd88`, font scale `+0xda8`, meta
+  `+0x1c0`, gui/scalable/shake `+0x91c/+0x91d/+0x91e`, **ambient `+0xa14` = 1.0**, helpIndex
+  `+0xa34`, layer `+0x1f0`, the body flags, then `CreateShell`.
+
+Three fields on the text/label path are written by **none** of them: `+0xdac` (font glyph param),
+`+0xd84` (glyph colour override) and `+0xca4` (interactive opacity). They are equally random for
+native elements, so they are not a difference against vanilla — but a mod that builds an element by
+direct field writes should set them (`2`, `0`, `0`) so a run is reproducible instead of depending on
+what the freed block held.
+
+What a hand-built control still needs, in the order `hf_cargo` (v0.1.11+, in play) does it:
+
+1. `New(0xe70)` + `GUI_DefaultConstructor(mem, 0)`.
+2. Identifier through `EscadraName_AssignFromCStr 0x140015390` (**before** registration); keep it
+   inside the 16-byte SSO buffer if you want it to survive cheaply.
+3. The flags above plus `ambient = opacity = computedOpacity = 1.0`, `helpIndex 1`, `focusable 1`,
+   `dragable/selectable 0`, `+0x920/+0x924` (body scale) = 1.0 — the constructors leave the scale to
+   the `m_scale` property, and a non-scalable element's rich label is multiplied by `+0x920`.
+4. The mesh: `New(0x58)` + `Mesh 0x14027e9e0` into `+0x1b8`, then `handleBodyMesh? 0x14001c300(body,
+   sides, halfX, halfY)`. `Gui_LoadAndInitElements` recomputes the hit box from `Body.mesh` through
+   vtable `+0x1f8` = `Body_ComputeMeshBounds 0x140054720`, so **a control with no mesh gets a 0x0
+   box** and `Gui_Draw` draws nothing. A 4-gon with the `-1` shortcut uses half-extents
+   `size/sqrt(2)`, which makes the bounding box exactly the requested size.
+5. `Gui_LoadAndInitElements 0x1401636b0` — the registration step (`LoadAllGuiElementsIntoGlobal
+   0x140224ae0` is the only inserter; `Node::add`/`Body::ConfigureGuiShell` do not register).
+6. Attach with `parent->vtable[+0x50](parent, gui, 0, 0)`. `Body::Add` subtracts the parent's
+   inherited stage from the child's `+0x8d8` **and transforms the requested position**, so the final
+   stage and position must be written **after** the attach.
+7. `Body_UpdateHudMarkers 0x14002d7b0(gui, 1)` sets the `+0x910` ready byte and registers the draw
+   markers; the per-frame rebuild skips bodies whose `+0x910` is clear, and it only recurses into
+   children while the *parent's* state is >= 2.
+8. `gui->vtable[+0x88](gui)` (`GUI::Load 0x140163110`) resolves the backname/font sprites; it does
+   not lay out text. Call `Gui_LayoutText` last.
+
+For the rich label specifically, see [rich-text-cells.md](rich-text-cells.md): the label's scale is
+`+0x920`, its quad scale is `ambient (+0xa14)`, and its alpha is `computedOpacity (+0x98c)`, so those
+three are the ones to check first when a hand-built label is invisible.
+

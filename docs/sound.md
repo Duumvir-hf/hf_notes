@@ -42,6 +42,37 @@ Argument 6 is stored in the sound object (`+0x88`). The per-frame updater (`0x14
 * Both `playSFXSound` and `FUN_1402e2da0` null-check it (`if (p != 0)`), so **NULL should also work and is the simpler choice** [code]; untried in game.
 * Debug rule: a logged `-> 1` with no audio points at volume (this pointer, argument 4, the game's volume sliders), not at the name lookup.
 
+## The game's own GUI switch sounds [code, 2026-12-14]
+
+The map-GUI buttons play `switch_on` / `switch_off` / `switch_press` from `Media/Snd/sound.res` on
+channel `0xb`, and those three calls are a worked example of the table above:
+
+| event | native site | name | volume (arg 4, XMM3) |
+|---|---|---|---|
+| cursor enters | `mainMap 0x140141076` | `switch_on` | `10.0` (`0x140352818`) |
+| cursor leaves | `miscLabelsIntelBadges 0x140143a91` | `switch_off` | `10.0` (`0x140352818`) |
+| press | `GUI_ClickFunc 0x140133cd8`, also `playGUISFX? 0x1402526e2` | `switch_press` | `80.0` (`0x140354854`) |
+
+All three pass channel `0xb`, the owner `*(0x147fc6f88)` (`GlobalNode_`), pitch `1.0`
+(`0x1403524d8`), **arg 6 = 0**, args 7-11 and 13 = 0, pan = `0.0`. So the game's own GUI sounds pass a
+**NULL `fadeVolume` pointer**, which is the "NULL should also work" case above seen at real call sites
+[code] (the radio passes a float instead).
+
+Two things follow for a mod that wants its own control to sound like the stock ones:
+
+* Replay these calls rather than inventing volumes; the press is deliberately much louder than
+  on/off, and that ratio is what makes a stock button read as "responsive".
+* Fire them from **state changes**, not from the draw and not from `Gui_OnHoverEnter` itself (that
+  virtual runs for every element, so a direct hook plays sounds for vanilla controls too). The
+  natural seam is whatever hook already sees the element's hover/press/leave: a
+  `Gui_ResolveMediaName` detour ([rich-text-cells.md](../hf_graphics/rich-text-cells.md)) sees all
+  three events, but it must de-duplicate - the engine resolves the *focus* art again on mouse release,
+  so a naive "focus art resolved -> play `switch_on`" clicks twice. Keep a three-value state
+  (`none`/`hover`/`pressed`) and map: `none -> hover` = `switch_on`, `hover -> pressed` =
+  `switch_press`, `anything -> none` = `switch_off`, everything else silent (release is silent, and
+  repeated resolves of one state are silent). Reset the state when the control is (re)built or
+  re-shown, or a reused element fires a stray `switch_off` when the panel opens.
+
 ## Names and failures
 * `sound.res` has 449 `Sound <name> { filename=Media\Snd\...wav  resgroup=3 }` blocks [file]. Radio lines live in `Media/Snd/RADIO/`; the `_eng` blocks (`mission_danger_01_eng` -> `RADIO_ENG/`) are the English set. The language is the `coreLanguage` global (`0x1403c0e1c`; 1 = Russian, 2 = English): the radio calls `String_AppendEngSuffix` (`0x1401b20f0`), which appends the literal `_eng` only when it is 2 [code, 1.163; decompiled 2026-11-07]. `hf_ally` v0.14.26 does the same for its lines; before that it passed only the plain (Russian) names.
 * A name that is not in `sound.res`: returns -1.0 and writes `ERR: SX::play failed to get effect = <name>` to `client.log` (seen for `radio_landing_start_02`) [game: [runs/ui-events-and-screens.md](rendering/ui-events-and-screens.md)].

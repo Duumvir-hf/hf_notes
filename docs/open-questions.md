@@ -21,6 +21,8 @@
 
 ## Engine (see `engine-hge.md`)
 * Which assets go through `Resource_Load` (textures? sounds? particles?) and whether `Resource_AttachPack` can override `media.res`: needs a log-only hook run. Which stock System_ method is missing from the interface table (Launch or Snapshot).
+* **Host offsets with `Text_ProcessTildeDirectives`.** Header byte 6 is never patched (always 0) and is added to the ascent; `Gui+0xd84` (glyph colour override) is read but written by nothing native. [hf_graphics/rich-text-cells.md](../hf_graphics/rich-text-cells.md)
+* **`Body+0x958` is unread as a meaning.** It changes on every call (garbage-like) but is written once per frame for every GUI body (two elements report the same value in the same frame). Not a frame counter; what it actually holds is unknown. Earlier notes called it `frameStamp`.
 
 ## Content (see `content.md`, `total-conversion-hara-vera.md`)
 * Hara Vera proves new art, parts, dialogue and event branches as data; untested: a brand-new NPC *name* (the mod reused the 16 originals), a new random-event root, and whether its installer's 101 entries without data are duplicates (needs a real run into an empty folder).

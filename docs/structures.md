@@ -123,10 +123,35 @@ the authority over this one-line summary.
 `Body` prefix `0xA40`, own members `0xA40..0xE70`, 107 vtable slots. Full table,
 registry walk and the click/input path: [findings/gui-render/gui-layout.md](findings/gui-render/gui-layout.md).
 Key offsets: identifier `+0xA40`, `value_str` `+0xA60`, `value` `+0xA80`,
-`text` `+0xCA8`, `clickable` `+0xCA0`, `bIsChecked` `+0xC7D`, screen position
+`text` `+0xCA8` (std::string: bytes `+0xCA8`, length `+0xCB8`, capacity `+0xCC0`),
+`clickable` `+0xCA0`, `bIsChecked` `+0xC7D`, screen position
 `Body+0x95C`, computed opacity `Body+0x98C`. Click entry is vtable `+0x108`
 (`GUI_HandleClick 0x14012d050`), argument `(element, button, playerInputRecord)`.
 Datatype: [ref/ghidra_export/2026-12-11/gui_Highfleet.exe.unpacked.exe.h](../ref/ghidra_export/2026-12-11/gui_Highfleet.exe.unpacked.exe.h).
+
+### The rich-label members (the `{animation=}` cell path) [code, 2026-12-14]
+
+`Gui.str` at `+0xD08` (bytes/length `+0xD18`/capacity `+0xD20`) is a directive stream, not plain
+text: `Gui_LayoutText 0x1401636d0` writes it and `Text_DrawRichLabel 0x140169420` walks it. An inline
+image is a cell `~ 09 hi lo` whose big-endian 16-bit value indexes the per-element vector at
+`+0xD28`/`+0xD30`/`+0xD38`. Full format, directive table and failure checklist:
+[../hf_graphics/rich-text-cells.md](../hf_graphics/rich-text-cells.md).
+
+| offset | field |
+|---|---|
+| `+0x91D` / `+0x920` / `+0x924` | `scalable` / body scale x / y — the label's draw scale when not scalable |
+| `+0x98C` | `computedOpacity` — **the cell quad's alpha** |
+| `+0xA14` | `ambient` — **the cell quad's scale** (`g_textRenderScale`) |
+| `+0xD08` / `+0xD18` / `+0xD20` | `str` bytes / length / capacity |
+| `+0xD28` / `+0xD30` / `+0xD38` | inline image vector (animation handles) begin / end / capacity |
+| `+0xD40` / `+0xD48` | link vector used by the `~0xe` "body in a label" directive |
+| `+0xD58` / `+0xD60` | font list used by the `~0xa` font directive |
+| `+0xD70` / `+0xD74` | measured label width / height (layout output — also a layout **input** on the next draw) |
+| `+0xD78` / `+0xD7C` | glyph writes / glyph count (the reader's quad budget is `+0xD7C + 1`) |
+| `+0xD84` | glyph colour override (0 = white); no native writer found |
+| `+0xD88` / `+0xD98` / `+0xDA0` | font name (string), its length / capacity |
+| `+0xDA8` / `+0xDAC` | font scale / font glyph param (`Font_SetGlyphParam`) |
+| `+0xDB4` / `+0xDBC` / `+0xDC0` | align (0 centre, 1 right, 2 left) / text shift x / y |
 
 ## Stats record (`GetStats(index)` `FUN_140281e00`; id -> index `FUN_140281cc0`) [code]
 +0x88 price (probe v1.3, 2026-10-14 [game]: `MDL_ARMOR2X1_01` 400, `MDL_LEG_01/02/03` 50 / 100 / 200, `MDL_FERMA2X2_01` 20, `MDL_AMMO_02` 1000; `+0xb0` category read as 8192 legs, 128 ferma, 16 ammo rack, 2 armor), +0x8c important, +0x90 timecost, +0x94 repair_cost, +0xb0 **category**, +0xb4 sort_index, +0xc4 armor, +0xd0 fuel_need, +0xc8 fuel capacity (double), +0xd4 crew capacity (int) [code, indirect: the 1.151 names plus the ship stats sum; `findings/sensors-and-crew.md`], +0xd8 crew_need,
