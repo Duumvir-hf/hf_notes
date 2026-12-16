@@ -60,8 +60,9 @@ idx  byte  meaning after the patch
  9   00    0
 ```
 
-The `'}'` is not decoration: `Text_ProcessTildeDirectives` case 0x11 and the reader's header decode
-both compute `byte8*256 - 32000 + byte9`, so 0x7d*256 - 32000 = 0 means "no per-line offset".
+The `'}'` is not decoration: `Text_ProcessTildeDirectives` case 1 (the header directive) and the
+reader's header decode both compute `byte8*256 - 32000 + byte9`, so 0x7d*256 - 32000 = 0 means
+"no per-line offset". (Case 0x11 is the tab-stop directive.)
 
 The reader also reads the header **directly** (not through the directive parser) at
 `Text_DrawRichLabel` entry: it sets the starting pen x from `align` (`0` = centred on the measured

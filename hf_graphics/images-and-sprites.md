@@ -38,8 +38,9 @@ the folder string). It enumerates **`Media/Tex/*.png`** (non-recursive), then ru
 (`0x140170b90`, passed to `_vcomp_fork` at `0x1401718b2`) which loads each image through
 `TextureSingle_CreateFromMemory` (`0x1400852b0`). That helper passes a null load-info pointer to
 `D3DX11CreateTextureFromMemory` and creates a shader resource view of the resulting texture.
-The loader parses the filename's trailing integer with `atoi`, subtracts one, and collects the
-individual texture pointers and shader resource views in parallel arrays (`0x140171aec`–`0x140171b10`).
+The loader strips the filename's last character, parses that single character with `atoi`, subtracts
+one, and collects the individual texture pointers and shader resource views in parallel arrays
+(`0x140171ae7`–`0x140171b10`); the tree key is the stem before that last character.
 
 * all 42 files in the reported 2026-11-29 sample were **4096 x 4096**, including mod art.
   `TextureArray_GetFixedDimension` (`0x140170b80`) returns
@@ -123,21 +124,24 @@ That is not "new files are banned": `hf-dynamic-hud` ships its own 4096² canvas
 it (see above), and `Midground7` + a 4096 atlas drew a **black square**, i.e. a texture that existed but
 sampled wrong. The distinguishing property here is the **name**. Two separate parses key on it:
 
-* `Texture_LoadAllFromFolder` (`0x140170e30`) reads each file's trailing integer with `atoi` and
-  subtracts one to index its parallel texture/SRV arrays (`0x140171aec`-`0x140171b10`);
+* `Texture_LoadAllFromFolder` (`0x140170e30`) keys its tree by the file stem with the **last single
+  character stripped** (`Static9.png` → `Static`), and takes only that last character as the numeric
+  suffix: `atoi(<last character>) - 1` indexes its parallel texture/SRV arrays
+  (`0x140171ae7`-`0x140171b10`);
 * the runtime getter `URTexture_EnsureCreated` (`0x140170420`) does **not** simply return the loaded
   wrapper: on its hit path it strips the name's last character, searches the texture tree for the
-  stripped key, and returns `node->+0x40[atoi(<one or two of the trailing characters>) - 1]` with **no
-  bounds check** (`0x1401704ca`-`0x14017052d`). For a name whose numeric suffix is two digits that
-  arithmetic does not land on the wrapper the loader stored.
+  stripped key, and returns `node->+0x40[atoi(<last character>) - 1]` with **no bounds check**
+  (`0x1401704ca`-`0x14017052d`).
 
-The exact arithmetic was not pinned down (vanilla two-digit atlas names such as `Background10` work, and
-a naive `last digit - 1` reading cannot be the whole story), so treat this as **observed behaviour with
-an unresolved mechanism**, not as a proven formula. The practical rules are solid either way:
+So the arithmetic is pinned down: the suffix is **one character**, not the full trailing integer. A
+two-digit suffix such as `Static10` parses as suffix `0` → index `-1`; names with the same stripped key
+and last digit (`Static1`/`Static11`, or anything ending in `0`) collide or go negative. (`Background10`
+and `Static10` are listed as `Include`s in `Media/media.res`, but vanilla 1.163 ships no such files, so
+they never reach this code.) The practical rules are solid:
 
-* **do not invent a `Media/Tex` `Texture` name that ends in a multi-digit number**; reuse a shipped
-  atlas name (paste the art into its PNG) or use a name with no trailing digits (the `hf-dynamic-hud`
-  route);
+* **do not invent a `Media/Tex` `Texture` name that ends in a multi-digit number or in `0`**; reuse a
+  shipped atlas name (paste the art into its PNG), use an unused single-digit `1..9` suffix, or use a
+  name with no trailing digits (the `hf-dynamic-hud` route);
 * `Media/Tex_Extra` is the other working route and is now confirmed twice (CCU's `HGBB_ICON` in a rich
   label, 2026-12-02, and the correction above: the "candidate, untested" line there is now tested);
 * if a cell draws nothing while the animation's `rect` metrics are correct, suspect the texture wrapper

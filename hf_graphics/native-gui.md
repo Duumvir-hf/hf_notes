@@ -168,7 +168,8 @@ constructors write a finite field list, not a memset:
 * `Body_Constructor 0x140015ed0` — its own finite list of `Body` fields; it never touches any
   `+0x9xx`/`+0xa14`/`+0xca4` GUI field.
 * `Body_ConfigureGuiShell 0x14016a350` (vtable `+0x2c0`) — identifier `+0xa40`, text `+0xca8`, the
-  four backnames `+0xab8/+0xad8/+0xaf8/+0xb18`, font name `+0xd88`, font scale `+0xda8`, meta
+  three backnames `+0xab8/+0xad8/+0xaf8` (`+0xb18` is `backnameChecked` and is not written here),
+  font name `+0xd88`, font scale `+0xda8`, meta
   `+0x1c0`, gui/scalable/shake `+0x91c/+0x91d/+0x91e`, **ambient `+0xa14` = 1.0**, helpIndex
   `+0xa34`, layer `+0x1f0`, the body flags, then `CreateShell`.
 
