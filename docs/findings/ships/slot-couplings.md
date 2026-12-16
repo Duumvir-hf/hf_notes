@@ -21,8 +21,8 @@ cleared by `Body_ClearSlots 0x140049f30`). `Body_DeepCopyFields 0x140017e70` cop
 | Offset | Field | Notes |
 |---|---|---|
 | `+0x48` / `+0x4c` | `m_position.x` / `.y` | local to owning Body (`+0x70` node); `Body` vtable `+0xe8` transforms local point to world |
-| `+0x50` | link used by `Body_TryPairWith`/`Body_TryAttachBodies` | `SetLink` partner link (other slot's pair/body link) |
-| `+0x58` / `+0x60` | `m_block` link: node / id | node = owning Body (`Body_TryAttachBodies` rejects when non-null/occupied) |
+| `+0x50` | `m_block` Link object | set by `Body_TryPairWith`/`Body_TryAttachBodies` via `SetLink`; its node/id are at `+0x58`/`+0x60` |
+| `+0x58` / `+0x60` | `m_block` link node / id | node = paired owner Body (`Body_TryAttachBodies` rejects when non-null/occupied) |
 | `+0x70` / `+0x78` | `m_master` link: node / id | node = owning Body; `+0x78` id used to reject same-body slot pairs |
 | `+0x80` | `m_bind` (uint) | cached `(uint)(A.m_type & B.m_type)` written at pair time; read by breakup code |
 | `+0x84` | `is_master` (byte) | 1 = master flag |
@@ -36,8 +36,10 @@ cleared by `Body_ClearSlots 0x140049f30`). `Body_DeepCopyFields 0x140017e70` cop
 (`+0x85`), `m_position.x/y`, `craftOid`, `isRightDirection`. **Careful:** for `is_master` and
 `is_slave`, the serializer writes the key only when the byte != 1, writing `false` for 0 and
 `true` for other non-1 values. So an **omitted flag key means TRUE**, not false. 1.163 vanilla
-`Libraries/parts.seria` has 417 slots: `(M,S)` counts = 242×(1,1) (both keys omitted), 102×(1,0)
-(`is_slave=false`), 73×(0,1) (`is_master=false`); no `(0,0)` slots in vanilla. [file]
+`Libraries/parts.seria` has 369 slots: `(M,S)` counts = 216×(1,1) (both keys omitted), 86×(1,0)
+(`is_slave=false`), 67×(0,1) (`is_master=false`); no `(0,0)` slots in vanilla. [file] The test
+install's copy is modded (385 slots: 222/92/71, adding `CRAFT_MB110`, `MDL_LEG_WALKER_*` and
+`MDL_WALKER_GYRO`); check inventory against a clean vanilla copy.
 
 ## Editor pin mapping (`+0xc00` confusion) [code]
 
@@ -68,16 +70,16 @@ outside generic compatibility matching.
 |---|---|---|---|
 | T1 | `0x1` | structural / breakable weld | `BreakUpFrame 0x14011d3e0`: breakup connectivity flood-fill follows a slot's occupant only if `m_type & 1` (and if `& 2`, requires `m_bind & 0x40`). `Frame_DrawRuptureSprites 0x14011be00`: collects occupant links for slots with `m_type & 1`. `Frame_BreakingRemove 0x14011c690`: detaches sibling link if `m_bind & 1`. `CreateFrameFragments 0x14011c1a0`: single-part fragment detaches occupants whose `m_bind & 2`. |
 | T2 | `0x2` | joint (non-rigid) connection | `Body_TryAttachBodies 0x1402dbb20`: BOTH slots `& 2` → physical `Joint` between owning bodies (kind by T8/T9); either lacks `& 2` → rigid weld into/under a `Frame`. `Body_PickUpForDrag 0x140185ff0` at `0x1401863f1`: on pickup, slot occupant detaches if `m_type & 2` OR occupant is a fuel/ammo container (`Part_IsFuelOrAmmoContainer 0x140049d00`). `BreakUpFrame` excludes T2 links from structural groups unless `m_bind & 0x40`. `CreateFrameFragments`: detach occupant when `m_bind & 2`. |
-| T3 | `0x4` | side / outward-face edge connector | Generated on border half-slots (`id 5`) and BUILDING perimeter; vanilla `0x805` craft/deck. Readers: `Body_CollectNeighbourParts 0x140053df0`, `Body_FindSideNeighbourAtStep 0x140054040`, `Frame_CollectEdgeBodies 0x1400475a0`, `Ship_UpdatePartElevation 0x140256acb` (4 sites), `Part_ApplySideBackdrops 0x140269fe0`. Feeds `Frame_ClassifyPartMix 0x140047e90` classes 1-3. |
+| T3 | `0x4` | side / outward-face edge connector | Generated on border half-slots (`id 5`) and BUILDING perimeter; vanilla `0x805` craft/deck. Readers: `Body_CollectNeighbourParts 0x140053df0`, `Body_FindSideNeighbourAtStep 0x140054040`, `Frame_CollectEdgeBodies 0x1400475a0`, `Ship_UpdatePartElevation 0x140256a90` (4 sites), `Part_ApplySideBackdrops 0x140269fe0`. Feeds `Frame_ClassifyPartMix 0x140047e90` classes 1-3. |
 | T4 | `0x8` | compatibility token only | no dedicated test found. In `0x449`, `0x649`, `0x18a`, `0x19a`, `0x8a`, `0x10a`, `0x11a`, `0xca`, `0x49`. |
 | T5 | `0x10` | compatibility token only | no dedicated test found. Alternative to T4/T6 in `0x451`, `0x92`, `0x19a`, `0x112`, `0x11a`, `0x211`, `0x251`, `0x7d3`, `0xd4`. |
 | T6 | `0x20` | compatibility token only | no dedicated test found. Alternative to T4/T5 in `0xa2`, `0x461`, `0x7e3`. |
 | T7 | `0x40` | compatibility token + keep-connected T2 link in breakup | Widely present in vanilla structural and joint masks (`0x449`, `0x451`, `0x461`, `0x49`, `0xca`, `0xd4`, `0x649`, `0x7d3`, `0x7e3`, `0x251`). Note `0xca`/`0xd4` (`MDL_BLOCK2X1`) and `0x7d3`/`0x7e3` (2x2/4x4 FERMA multi-mount master slots) are T2+T7 masks, so `m_bind & 0x40` can be nonzero in vanilla. `BreakUpFrame` (`0x14011d6a4`): `m_bind & 0x40` (T7 on both endpoints) lets a T2 joint still count as structurally connected for the breakup graph. No LMB selection-box/selection code reads slot `m_type` (`Editor_ToggleSelectionAtPoint 0x1400dac70` just queries objects in the screen rectangle via `Level` vtable `+0xd8`, filters `code & CODE_BODY`) — T7 affects only the breakup graph. |
-| T8 | `0x80` | motor / rotating mount | `Body_TryAttachBodies`: both slots T2, both `& 0x80`, and not both T9 → motorised revolute `Joint`: `Joint_ConstructorWithNodes 0x140192c10`, then `joint+0x104 = 1` (motorEnable), `joint+0x108 = 100.0f` (motorTorque), motorSpeed = 0, attached via `Body_AttachJoint 0x14027fb50`. Vanilla cannons/engines/protector/RSZO use `0x92`/`0xa2`; multi-mount hull slots `0x7d3`/`0x7e3`. `Creature_ResetToDesign 0x14020ec4a` (`0x14020ed01`): first occupied T8 slot gives pivot offset when resetting a part. `Frame_ClassifyPartMix`: T8 → class 5 (or 3 if T3 also). `Frame_BuildLinkList 0x1400458c0` class 5 filters candidates by T8. |
+| T8 | `0x80` | motor / rotating mount | `Body_TryAttachBodies`: both slots T2, both `& 0x80`, and not both T9 → motorised revolute `Joint`: `Joint_ConstructorWithNodes 0x140192c10`, then `joint+0x104 = 1` (motorEnable), `joint+0x108 = 100.0f` (motorTorque), motorSpeed = 0, attached via `Body_AttachJoint 0x14027fb50`. Vanilla cannons/engines/protector/RSZO use `0x92`/`0xa2`; multi-mount hull slots `0x7d3`/`0x7e3`. `Creature_ResetToDesign 0x14020eba0` (`0x14020ed01`): first occupied T8 slot gives pivot offset when resetting a part. `Frame_ClassifyPartMix`: T8 → class 5 (or 3 if T3 also). `Frame_BuildLinkList 0x1400458c0` class 5 filters candidates by T8. |
 | T9 | `0x100` | hinge / angle-limited rotor | `Body_TryAttachBodies` at `0x1402dbc4a/55`: both T2 AND both `& 0x100` (checked before T8) → revolute `Joint` with `angleEnable=1`, `cw`, `angleReference = angle2 - angle1`, `angleMin/angleMax` from wrapped relative angle, then a second distance `Joint` (`length = lengthMax = distance`). Relative angle r is wrapped to `[0, 2π)`; if `r < π`: `angleMin=0, angleMax=r, cw=true`; else `angleMin=r-2π, angleMax=0, cw=false` (`bVar15 = r < π`; exact-pi branch adjusts direction via root-part/center check). Joint angle is therefore 0 at attach time and the allowed arc runs from current pose to the aligned (0/2π) pose in one direction (Box2D limits around `angleReference`). Vanilla legs `0x10a`/`0x112`/`0x11a` use T9 without T8. Any two bodies whose touching slots both have T2+T9 get this hinge (e.g. an engine with T9 added to both its slave slot and its mount slot) — the servo/engine logic is separate and the in-game result is untested. `Frame_ClassifyPartMix`: `T9 && !T8` → class 6 (highest priority); `Frame_BuildLinkList` class 6 filters by T9. |
 | T10 | `0x200` | compatibility + snap class 4 marker | `Frame_ClassifyPartMix`: `m_type & 0x600` (`T10|T11`) sets `bVar5`; if also T3 → class 2, else class 4. `Frame_BuildLinkList` class 4 (`bt 9`/`bt 0xa` at `0x140045a0b/0a12`) accepts slots with T10 or T11 and requires candidate ⊇ held. Vanilla `0x649`, `0x7d3`, `0x7e3`, `0x251`, `0x211`. |
 | T11 | `0x400` | compatibility + snap class 4 marker | Same `0x600` group; present in `0x449`, `0x451`, `0x461`, `0x649`, `0x7d3`, `0x7e3` (not in `0xca`, `0x49`, `0x251`). |
-| T12 | `0x800` | compatibility token only | no dedicated test found. Only in `0x805` = T1,T3,T12 (vanilla `CRAFT_LA29/MB110/MB111/T7` and `MDL_DECK_01`), separating aircraft/deck couplings from hull couplings. Editor presets never generate T12. |
+| T12 | `0x800` | compatibility token only | no dedicated test found. Only in `0x805` = T1,T3,T12 (vanilla `CRAFT_LA29/T7` and `MDL_DECK_01`), separating aircraft/deck couplings from hull couplings. Editor presets never generate T12. |
 
 No dedicated reader was found for T4/T5/T6/T12 (checked via taint tracking of every
 `[reg+0xb8]` load, all 5.7k functions; no `test/and/bt` on those bits). Treat them as pure
@@ -155,7 +157,7 @@ used when a saved ship/design is assembled (`Creature_FinalizeNewCreature 0x1401
   Pin rendering uses `GfxQuad`s loaded from `slot_pin`, `slot_pin_master`, `slot_pin_slave`; the
   green-brick/bumpmap appearance is renderer/texture territory (not read), not slot logic.
 - **`Body+0x1c0 = m_meta`** (qword; serialized as `m_meta` when nonzero by
-  `Body_SerializeHeader 0x14004f010` at `0x14004fa82..fac2`, parsed by `bodySecondaryInit
+  `SerializeHeader` (`Body::SerializeHeader`) `0x14004f010` at `0x14004fa82..fac2`, parsed by `bodySecondaryInit
   0x140025240` at `0x140025e15` via `strtoull`-style parse of key `m_meta` at `0x140352fec`).
   `Editor_GenerateSlots` FERMA/ROTOR/ROTATION/BUILDING clear bit 41
   (`0x20000000000`) and MODUL sets it (`0x14020c093..0x14020c0da`).
@@ -243,8 +245,8 @@ corner offset `3U = 5.3571377`. First `Body_ClearSlots`. Category 2 sets
 - **ROTOR (1)** — same grid/positions/flags as FERMA, but grid cell `id=0x18a`
   (T2,T4,T8,T9), odd/4th corner `id=0x19a` (T2,T4,T5,T8,T9), border `id=5` `(1,1)`.
 - **MODUL (2)** — same grid/positions as FERMA but grid/corner slots are **slave-only**
-  `(M=0,S=1)`: cells `0x449`, odd/4th corner `0x451`; border `id=5` still `(M=1,S=1)`.
-  Sets `body.meta |= 0x20000000000`.
+  `(M=0,S=1)`: cells `0x449`, odd-cell corner `0x451` only (no 4th-cell `0x451`); border `id=5`
+  still `(M=1,S=1)`. Sets `body.meta |= 0x20000000000`.
 - **ROTATION (3)** — one slave-only slot `(M=0,S=1)` at body center: `id=0x8a` (T2,T4,T8) if
   `width<=1 && height<=1`, else `id=0x92` (T2,T5,T8). No border slots.
 - **BUILDING (4)** — perimeter only, `id=5` (T1,T3) `(M=1,S=1)`: top/bottom at
@@ -267,12 +269,11 @@ Type-mask values (decimal = hex; bit list = Tn):
 
 Per-OID slot sets (`OID -> mask(flags) xN`, flags = MS bytes: 11 both, 10 master-only,
 01 slave-only):
-- `CRAFT_LA29/MB110/MB111/T7` → 2053(11); `MDL_DECK_01` → 5(11)x4 + 2053(11)x2;
+- `CRAFT_LA29/T7` → 2053(11); `MDL_DECK_01` → 5(11)x4 + 2053(11)x2;
   `MDL_RAILING_01/02` → 1(11); `MDL_BLOCK2X1` → 1(11) + 202(11) + 212(11) mixes;
   `MDL_DESTILLER_01` → 73(10)x4.
 - FERMA/HARD hulls: 1x1/2x1 → 5(11) borders + 1097(10) master cells; 2x2 →
   5(11) borders + 1609(10)x3-4 + 2003(10)x1; 4x4 FERMA → 5(11)x16 + 2019(10)x1.
-  `MDL_FERMA2X2_WALKER` same as 2x2 with 2003(10)x2.
 - Modules (slave-only unless noted): `MDL_AMMO` 1097(01)x2; `MDL_AMMO_02` 1105(01);
   `MDL_FUEL_01` 1097(01)x2; `MDL_FUEL_02` 5(11)x16; `MDL_FUEL_03` 1105(01);
   `MDL_FSS_02` 1097(01)x2; `MDL_FLARES` 1097(01); `MDL_JAMMER_01` 1097(01)x2;
@@ -283,16 +284,15 @@ Per-OID slot sets (`OID -> mask(flags) xN`, flags = MS bytes: 11 both, 10 master
   `MDL_QUARTERS_01` 593(01); `MDL_GENERATOR_01` 593(01); `MDL_GENERATOR_02` 1097(01)x2;
   `MDL_LCARGO_01` 5(11)x16 + 1097(10)x16 + 1105(10)x5;
   `TEST_RADAR_01` 529(01); `TEST_RADAR_03/04` 1097(01).
-- Propulsion/weapons: cannons `MDL_CANNON_04/100_2/130/180/180_2/30_6/57_2/HARPOON/
-  IRONWORKSLUX`, engines 03/04, `PROTECTOR_01`, `RSZO_220` → 146(01);
+- Propulsion/weapons: cannons `MDL_CANNON_04/100_2/130/180/180_2/30_6/57_2/HARPOON`,
+  engines 03/04, `PROTECTOR_01`, `RSZO_220`, `MDL_WHEEL_01` → 146(01);
   `MDL_CANNON_305_2`, `MDL_ENGINE_01` → 162(01); `MDL_ENGINE_02` → 1121(01);
   `MDL_ENGINE_05` → 1105(01).
-- Legs: `MDL_LEG_01` 266(10)x2 + 266(01); `MDL_LEG_02..04` and `MDL_LEG_WALKER_*`
-  282(10)x2 + 274(01); `MDL_WHEEL_01` 282(01).
+- Legs: `MDL_LEG_01` 266(10)x2 + 266(01); `MDL_LEG_02..04` 282(10)x2 + 274(01).
 - `5`-only bodies (single `id 5` slots): `MDL_ANTENNA_01` x1, `MDL_ARMOR1X1_01` x4,
   `MDL_ARMOR1X1_02..04` x2, `MDL_ARMOR2X1_01` x6, `MDL_BOMB_01` x2, `MDL_COMBRIDGE_01` x8,
   `MDL_FCR_01` x2, `MDL_FCR_02` x1, `MDL_FCR_03` x2, `MDL_IRST_01` x2, `MDL_LRRADIO_01` x1,
-  `MDL_RADAR_01` x2, `MDL_RADAR_02` x1, `MDL_SPO_01` x2, `MDL_SPO_02` x1, `MDL_WALKER_GYRO` x6,
+  `MDL_RADAR_01` x2, `MDL_RADAR_02` x1, `MDL_SPO_01` x2, `MDL_SPO_02` x1,
   `TEST_RADAR_02` x1.
 
 Implication: hull cell slots (`0x449`/`0x649`/`0x7d3`/`0x7e3`) carry broad supersets (including
@@ -321,11 +321,11 @@ which part families.
   `Editor_RebuildGlobalLinkLists 0x14018c320`, `Hud_DrawSlotPinsForChildren 0x14004e0d0`,
   `Hud_DrawSlotPin 0x1402dd370`.
 - Side/elevation: `Body_CollectNeighbourParts 0x140053df0`,
-  `Body_FindSideNeighbourAtStep 0x140054040`, `Ship_UpdatePartElevation 0x140256acb`,
+  `Body_FindSideNeighbourAtStep 0x140054040`, `Ship_UpdatePartElevation 0x140256a90`,
   `Part_ApplySideBackdrops 0x140269fe0`.
 - Breakup: `BreakUpFrame 0x14011d3e0`, `CreateFrameFragments 0x14011c1a0`,
   `Frame_BreakingRemove 0x14011c690`, `Frame_DrawRuptureSprites 0x14011be00`.
-- Misc readers: `Creature_ResetToDesign 0x14020ec4a` (T8 pivot),
+- Misc readers: `Creature_ResetToDesign 0x14020eba0` (T8 pivot),
   `Body_PickUpForDrag 0x140185ff0` (T2 detach), `Body_AssignAircraftSlots 0x140051580`
   (writes craftOid/direction fields).
 
