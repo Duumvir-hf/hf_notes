@@ -29,6 +29,7 @@ For up to 8 vertices (`n = min(mesh vertex count, 8)`: the FIRST 8 in mesh order
 * Part removal `FUN_140024f70`: if the part has a fixture (`+0x168`), `FUN_140319e80` (= `b2Body::DestroyFixture`) runs; if its master is a Frame, `Body_UpdateMassFromB2` follows. Box2D recomputes mass, COM and inertia of that body at once (2.3 `DestroyFixture` calls ResetMassData). So **mass, COM and inertia change live as parts die or are torn off**.
 * After a break-up `CreateFrameFragments` builds new Frames; their parts get new fixtures through `Reflect` on the new Frame body, and the old Frame is recomputed (vtable +0x1f8).
 * No `SetTransform`/origin re-centering found in these paths.
+* **GUI resize:** `Body_BuildEllipseMesh` `0x14001c300` (via body vtable `+0x1f8` = `Body_ComputeMeshBounds` `0x140054720`) updates the mesh and `+0x20c..+0x21c` but leaves the `+0x168` fixture at its build-time shape. `Body_PickAtPoint` also tests that fixture (`vtable+0x1c8`), so the pick/drag box stays at the old size until the fixture is destroyed with `b2Body::DestroyFixture` `0x140319e80` and recreated with `Body_CreateFixture` `0x14004b530` (`this` for a `Level_m_world` root child; see [native GUI cookbook](../../../hf_graphics/native-gui.md)). Play-verified 2026-12-17 on a resized editor panel.
 
 ### (4) Child position composition  [code]
 `+0x128/+0x12c` are local to the master (`+0x88`) in the master's own rotated axes: world = R_master * p + pos_master, recursively (see (2)).
