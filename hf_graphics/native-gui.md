@@ -150,21 +150,24 @@ once covered the screen with a large paper texture. Start with known small
 `Body_PickAtPoint` `0x14002de30` accepts a point only when it passes both the
 `+0x218/+0x21c` rectangle and, when `Body+0x168` (b2Fixture) is non-null, the
 fixture test (`vtable+0x1c8`, `0x14002e171..0x14002e18d`).
-`Body_HandleMesh` `0x14001c300` rebuilds the shell mesh and calls
-`Body_ComputeMeshBounds` `0x140054720` (refreshing `+0x20c..+0x21c`), but does
-**not** touch the fixture: a resized root `Panel` keeps its old Box2D pick/drag
-box while drawing and reporting its new size.
+`Body_BuildEllipseMesh` `0x14001c300` (formerly `handleBodyMesh_`, called by
+`CreateShell` `0x14004edd0`) rebuilds the polygon mesh at `Body+0x1b8` and calls
+body vtable `+0x1f8`, which for a plain `Body` is `Body_ComputeMeshBounds`
+`0x140054720` (refreshing the centre `+0x210/+0x214` and bounds
+`+0x20c`, `+0x218/+0x21c`). It does **not** touch the fixture: a resized root
+`Panel` keeps its old Box2D pick/drag box while drawing and reporting its new
+size.
 
 - Play-verified in `hf_extended_editor` probe35 (2026-12-17): `ED_LIBRARY_PANEL`
   resized from 500x945 to 640x1000 drew at 640x1000, but only the old 500x945
-  centre was pickable (outer ~69 px left/right and ~28 px top/bottom missed).
+  centre was pickable (outer ~70 px left/right and ~28 px top/bottom missed).
   Rebuilding the fixture made the full 640x1000 drag box work.
-- Rebuild after `Body_HandleMesh` and the `+0x218/+0x21c` writes: `fixture =
-  *(Body*)(this+0x168)`, `body = *(b2Body**)(this+0x178)` (or the master's
-  `+0x178` when the fixture belongs to a Frame); call
-  `b2Body::DestroyFixture` `0x140319e80(body, fixture)`, clear `this+0x168`,
-  then `Body_CreateFixture` `0x14004b530(this, owner)` (`owner = this` for a
-  `Level_m_world` root child, else the master whose b2Body owned the fixture).
+- Rebuild after the mesh/bounds update: `fixture = *(b2Fixture**)(this+0x168)`,
+  `body = *(b2Body**)(this+0x178)` (or the master's `+0x178` when the fixture
+  belongs to a Frame); call `b2Body::DestroyFixture`
+  `0x140319e80(body, fixture)`, clear `this+0x168`, then `Body_CreateFixture`
+  `0x14004b530(this, owner)` (`owner = this` for a `Level_m_world` root child,
+  else the master whose b2Body owned the fixture).
 - Child GUI elements (master is a GUI `Panel`, not `Level_m_world`/Frame) have
   no b2Body/fixture and need nothing; check `+0x168 != 0` first.
 - The same stale-fixture issue affects `ED_MAIN_PANEL` and `ED_PROP_PANEL` after
@@ -188,12 +191,13 @@ set those before calling `GUI::Load` (`vtable+0x88`, `0x140163110`).
   parses `atof` into `+0xa80`); `Gui_GetText` (`vtable+0x300`, `0x14015f930`)
   returns the `+0xa60` pointer.
 - Focus: `Map_HandleMouseInput` `0x140186ad0` on a left click invokes the
-  clicked element's `vtable+0x100` `GuiElement_HandleMouseButton 0x14012d370`.
-  With `+0xca0`/`+0xca2` it calls `Gui_SetActiveElement 0x14025f1f0`, which
-  links the element into the global active link `0x143a13e00` (pointer at
+  clicked element's `vtable+0x100` `GuiElement_HandleMouseButton 0x14012d370`
+  (at `0x1401870c8`, inside the 0.142857 cursor-proximity gate). With
+  `+0xca0`/`+0xca2` it calls `Gui_SetActiveElement 0x14025f1f0`, which links
+  the element into the global active link `0x143a13e00` (pointer at
   `0x143a13e08`) and calls its `vtable+0x328` `0x14012ebe0`: copies `+0xa60`
-  into the edit backup `+0xcc8`, sets `+0xc98=1`, and resolves
-  `backnameUse` through `Gui_ResolveMediaName 0x14016bc70`.
+  into the edit backup `+0xcc8`, sets `+0xc98=1`, and resolves `backnameUse`
+  through `Gui_ResolveMediaName 0x14016bc70`.
 - Typing: `Input_HandleKeyDown 0x140187100` forwards key-down to the active
   element's `vtable+0x308` `Gui_HandleTextInputKey 0x14012d830`. Backspace
   removes the last byte of `+0xa60`; printable keys go through
@@ -205,10 +209,13 @@ set those before calling `GUI::Load` (`vtable+0x88`, `0x140163110`).
   `0x14012ec60` calls the commit seam (`0x14012ec8b` -> `0x14015a600`),
   clears `+0xcc8` and sets `+0xc98=0`.
 - `Map_HandleMouseInput` clears the active element on its click path
-  (`0x140186c5c`) before dispatching the clicked control, so clicking another
+  (`0x140186c5c` sets `RCX`; `Gui_ClearActiveElement` is called at
+  `0x140186c5f`) before dispatching the clicked control, so clicking another
   control ends editing (committing the old value) and clicking the field again
-  reactivates it. `Gui_Update 0x14016c6d0` runs the typing echo (`+0xd7c` vs
-  `+0xee4`, `type_01`) for editing elements.
+  reactivates it. `Gui_Update 0x14016c6d0` runs a generic typewriter echo: when
+  the target count (`+0xd78`) differs from the shown glyph count (`+0xd7c`), it
+  advances `+0xd7c` by up to 3 toward `+0xd78`, throttled by `+0xd80` with sound
+  `type_01`. It is not gated on `isEditing` or textable.
 - Built and loaded in `hf_extended_editor` probe35 (a search field on the
   CREATE panel); its native `ED_PROP_*` counterparts were already verified in
   play, the custom field's typing was not separately logged in play yet.
