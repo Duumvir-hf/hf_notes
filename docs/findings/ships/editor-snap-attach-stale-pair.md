@@ -11,8 +11,8 @@ Short answer: the editor caches a validated slot pair in globals across input pa
 `SomethingInputTask` `0x14018dbf0` does, in order:
 
 1. Poll HGE events (`HGE vtable +0x2c0` -> `Input_GetEvent 0x1401737e0`). Event types (`Input_PushEvent 0x140173910`): 1 keydown, 2 keyup, 3 mouse button down, 4 mouse button up, 5 mouse move, 6 wheel.
-2. `Input_HandleMouseMove 0x140187260` (runs its body when input-state `+0x58 == 1`, mouse mode). When a part is held it moves the held bodies by the accumulated delta and calls `Editor_AttachPartsInRange 0x1400bc5c0` -> `Editor_MergeBodiesAtCursor 0x1400c12a0`.
-3. Wheel handling when input-state `+0x90 != 0`: picks `g_pHeldShipPart` (`0x1403c0d88`) if non-null else `g_pHighlightedGuiElement` (`0x1403c0d58`), calls its vtable `+0x2b0` (`Body` implementation `0x140018fa0` always returns 0), then `Editor_HandleZoomWheel 0x1400bc5e0`.
+2. `Input_HandleMouseMove 0x140187260` (runs its body when input-state `+0x58 == 1`, mouse mode). For each object in the held list `0x1439e9408` it calls vtable `+0x138(obj, inputState, delta)` to move it by the accumulated delta; then (in the editor) calls `Editor_AttachPartsInRange 0x1400bc5c0` -> `Editor_MergeBodiesAtCursor 0x1400c12a0`.
+3. Wheel handling when input-state `+0x90 != 0`: picks `g_pHeldShipPart` (`0x1403c0d88`) if non-null else `g_pHighlightedGuiElement` (`0x1403c0d58`), calls its vtable `+0x2b0` (`Body` implementation `0x140018fa0` always returns 0), and if that returns 0 calls `Editor_HandleZoomWheel 0x1400bc5e0`.
 
 Mouse buttons: `Input_PushEvent` type 3 is button down with key/button code 1=left, 2=right; type 4 is button up with the same code. Type 3 only sets per-button state/overlay flags (`+0xa8` left, `+0xa9` right) and calls HIDS update; type 4 calls `HIDS_SetActive 0x14018d760` / the direct twin, which for an active button flag calls `Map_HandleMouseInput 0x140186ad0` with **mouseEvent = button code (1 left, 2 right)**. `Map_HandleMouseInput` calls `Editor_MouseButtonHandler 0x1400bbbf0(gui, mouseEvent)`. The decompiler comments saying `mouseEvent` 1=down, 2=up are wrong: 1 = left click (on release), 2 = right click. Left click (`1`) is the placement path; right click (`2`) is cancel/park.
 
@@ -27,22 +27,22 @@ Globals:
 | `0x1403ef380` | target/scene `Slot*` |
 | `0x1403ef388` | held-part `Slot*` |
 
-Only `Editor_MergeBodiesAtCursor 0x1400c12a0` writes them (clears at entry `0x1400c12eb`/`0x1400c12f0`, writes on success at `0x1400c1e38`/`0x1400c1e3f`). Readers: `Editor_AttachPartToBody 0x1400c0b40` (`0x1400c0b56`/`0x1400c0b5d`) and `Editor_MouseButtonHandler` (`0x1400bc02e`, the `!= 0` placement gate).
+Only `Editor_MergeBodiesAtCursor 0x1400c12a0` writes them (clears both at entry with `MOVDQU [0x1403ef380], XMM0` at `0x1400c12eb`; writes them on success at `0x1400c1e38`/`0x1400c1e3f`). Readers: `Editor_AttachPartToBody 0x1400c0b40` (`0x1400c0b56`/`0x1400c0b5d`) and `Editor_MouseButtonHandler` (`0x1400bc02e`, the `!= 0` placement gate).
 
 `Editor_MergeBodiesAtCursor` is the only geometry/compatibility validator:
 
 - iterates slots from HUD-initialized bodies (`0x143faa668` vector, filled per frame by `Body_UpdateHudMarkers 0x14002d7b0`) vs held-list slots (`0x1439e9408` list, built by `Body_PickUpForDrag 0x140185ff0`),
-- both slots free/unpaired (`slot+0x58 == 0`), different owning bodies,
+- both slots free/unpaired (`slot+0x58 == 0`), different owning-body ids (`slot+0x78`),
 - type-mask superset rule (`(scene.m_type & held.m_type) == held.m_type` at `0x1400c1667..679`) and master/slave compatibility (`slot+0x84` is_master, `slot+0x85` is_slave),
 - world-space slot distance `< 1.0` (slot local pos `+0x48/+0x4c` transformed through owner vtable `+0xe8`),
-- moves the held subtree by the world delta so the two slots coincide (`setXposYpos`), checks overlap via owner vtable `0x1b0` and `Body_CheckAllPartsWithinRange 0x1400c0e50` for fuel/ammo containers; on rejection moves the subtree back,
+- moves the held subtree by the world delta so the two slots coincide (`setXposYpos`), checks each moved subtree body's overlap via vtable `+0x1b0`, and requires `Body_CheckAllPartsWithinRange 0x1400c0e50` for bodies with meta bit 41 or fuel/ammo containers; on rejection moves the subtree back,
 - on success leaves the held part snapped and writes the two `Slot*` to `0x1403ef380/388`.
 
 Wheel rotation path:
 
-- `Editor_HandleZoomWheel 0x1400bc5e0`: if held part non-null and not scaling, reads `edRotate` (`Body+0xa28`), fits/restores zoom, `pivot = Gui_GetHoveredElementScreenPos` (`0x140188b50`, uses `g_pHoveredGuiElement`), calls `Shipyard_RotatePart 0x1400bdad0(part, round(wheel)*pi/2*edRotate, pivot)`, then `Editor_RebuildGlobalLinkLists 0x14018c320`.
-- `Shipyard_RotatePart 0x1400bdad0`: for a lone part, normalizes the angle, rotates its position around `pivot` with `Vec2_RotateAround`, `setXposYpos`, `Body_SetAngle`. (A held part with children/joints skips the subtree transform branch because `IsInEditor && g_pHeldShipPart != 0`.)
-- `Editor_RebuildGlobalLinkLists 0x14018c320` only rebuilds preview/candidate link trees (`Frame_FindSnapCandidates` / `Frame_BuildLinkList`); it does **not** clear or recompute `0x1403ef380/388`.
+- `Editor_HandleZoomWheel 0x1400bc5e0`: if held part non-null and not scaling (the Ctrl/Shift menu branch scales instead), reads `edRotate` (`Body+0xa28`), calls `Editor_FitZoomToCreature(1)`, gets `pivot = Gui_GetHoveredElementScreenPos` (`0x140188b50`, uses `g_pHoveredGuiElement`), calls `Shipyard_RotatePart 0x1400bdad0(part, round(wheel)*pi/2*edRotate, pivot)`, undoes the zoom, then calls `Editor_RebuildGlobalLinkLists 0x14018c320`.
+- `Shipyard_RotatePart 0x1400bdad0`: for a lone part, normalizes the angle, rotates its position around `pivot` with `Vec2_RotateAround`, `setXposYpos`, `Body_SetAngle`. A held part with children or joints skips the subtree transform branch (`else if ((IsInEditor == false) || (g_pHeldShipPart == NULL))`), so only a lone part (or a non-held subtree outside the editor) is rotated.
+- `Editor_RebuildGlobalLinkLists 0x14018c320` rebuilds preview/candidate link trees: classes 1..3 call body vtable `+0x278` over the body array, fuel/ammo containers add `Editor_BuildSnapGraph`, and classes 4..6 call `Frame_BuildLinkList`. It does **not** clear or recompute `0x1403ef380/388`.
 
 ## The race window [code]
 
@@ -61,22 +61,22 @@ Forewarning: Ghidra signatures say `Body *this, Body *other` for `Body_TryAttach
 
 `Editor_MouseButtonHandler(...,1)`:
 
-- `0x1403ef380 == 0` and held part non-null -> return (normal rejected placement).
-- non-null -> `Editor_AttachPartToBody 0x1400c0b40` (owner bodies from slot+0x70; MDL_FERMA2X2_01 + MDL_FIGHTER_01 meta special case; optional skirmish mass gate; screwdriver sound; `Ship_RebuildAfterPartEdit(rootFrame,1)`). On success it picks up a fresh held copy via `CopyObject` + `Body_PickUpForDrag` in constructor mode, then `Editor_RebuildGlobalLinkLists` and `Ship_RebuildAfterPartEdit`.
+- `0x1403ef380 == 0` and held part non-null -> return (normal rejected placement); the same branch also early-returns for tool modes 7/8 and falls back to selection when no part is held.
+- non-null and held part non-null -> in constructor/editor mode (with `DAT_1439e92cb` set and stats category != 0x40) the handler first makes a fresh held copy with `CopyObject(held)`. Then it calls `Editor_AttachPartToBody 0x1400c0b40` (owner bodies from `slot+0x70`; `MDL_FERMA2X2_01` + `MDL_FIGHTER_01` meta special case; optional skirmish mass gate; calls `Body_TryAttachBodies(0x1403ef380, 0x1403ef388, 0, 1)`; screwdriver sound; link/stats update; `Ship_RebuildAfterPartEdit(rootFrame,1)` when the master is a Frame). On success the handler positions the fresh copy like the attached part, links it to `Level_m_world`, calls `Body_PickUpForDrag(gui, copy, 0)`, then `Editor_RebuildGlobalLinkLists` and `Ship_RebuildAfterPartEdit(root,1)`.
 
-`Body_TryAttachBodies 0x1402dbb20` checks only metadata:
+`Body_TryAttachBodies 0x1402dbb20` takes two `Slot*` and checks only metadata:
 
-- other slot free/unpaired, not mounted/paired; owning bodies present; owner masks intersect: `(slotA.m_type & slotB.m_type) != 0` at `0x1402dbbaa`.
-- **No** distance/position check, **no** superset check, **no** master/slave check. The stale pair already passed all of those pre-rotation, so it passes here too.
-- If either slot lacks TYPE2 (`0x2` joint bit): rigid branch. Creates/reuses `Frame` (class `0x1f`, size `0xa58`, `Frame_Constructor`) at the scene body, reparents the held body (and its subtree) under the same frame; may recursively reattach already-paired pairs.
-- If both have TYPE2: joint branch; creates revolute/motor/hinge joint per TYPE8 (`0x80`) / TYPE9 (`0x100`) and possibly a second distance joint.
-- Then the pairing block: `SetLink` the slots' far-part links to each other's owning bodies (slot `+0x58` etc.) and write `m_bind (+0x80) = slotA.m_type & slotB.m_type` into both slots.
+- rejects `other == NULL`, `other+0x58 != 0` (slot already linked), `Body_IsMountedOrPaired(other)`, `(slotA.m_type & slotB.m_type) == 0` (at `0x1402dbbaa`), either owning body from `slot+0x70` null, or both owning bodies having `Body+0xb8 != 0`.
+- **No** distance/position check, **no** superset check, **no** master/slave check (`+0x84/+0x85` are not read here). The stale pair already passed all of those pre-rotation, so it passes here too.
+- If either slot lacks TYPE2 (`0x2` joint bit): rigid branch. If no Frame master is present, allocates a `Frame` (class `0x1f`, size `0xa58`, `Frame_Constructor`) positioned at the owning body's world position and attaches it to `parent` (`Level_m_world` when the caller passes NULL), then collects/reparents the held body subtree under it; already-paired pairs may recurse.
+- If both have TYPE2: T9 (`0x100`) on both -> revolute hinge joint with angle limits plus a second distance joint; else T8 (`0x80`) on both -> motor revolute joint (`motorEnable=1`, `motorTorque=100`, speed 0); else no joint is created. Then the pairing block runs.
+- Pairing block: `SetLink` the slots' far-part links to each other's owning bodies (slot `+0x58` etc.) and write `m_bind (+0x80) = slotA.m_type & slotB.m_type` into both slots. See [slot couplings](slot-couplings.md) for the full type-bit decision tree.
 
 Consequences:
 
 - All pointers/objects/links are valid; the Frame child list, slot link graph and `m_bind` are consistent. There is no invalid pointer or orphan Frame, hence no crash.
 - The only broken invariant is geometric: the two paired slots are no longer at the same position. Nothing asserts or rechecks it.
-- The part counts as part of the ship because connectivity is graph-based: `Frame` child + slot far-part links, and breakup (`BreakUpFrame 0x14011d3e0`) flood-fills through slot links with `m_type & 1`. It moves with the frame and is in stats/mass. The normal "remove a middle block splits an assembly" case is that same graph flood fill cutting links; nothing was cut here.
+- The part counts as part of the ship because connectivity is graph-based: `Frame` child + slot far-part links, and breakup (`BreakUpFrame 0x14011d3e0`) flood-fills through slot links with `slot.m_type & 1` and (`slot.m_type & 2 == 0` or `slot.m_bind & 0x40 != 0`) (the same rule as [slot couplings](slot-couplings.md)). It moves with the frame and is in stats/mass. The normal "remove a middle block splits an assembly" case is that same graph flood fill cutting links; nothing was cut here.
 
 ## Fix directions (not applied)
 
