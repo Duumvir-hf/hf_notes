@@ -9,5 +9,6 @@
 - [A part's command list (`m_spasmcode`)](part-command-codes.md)
 - [Battle allies](battle-ally.md)
 - [Ship removal and battle results](ship-removal-and-battle-result.md)
+- [Editor snap/attach stale pair bug](editor-snap-attach-stale-pair.md)
 
 Related: [mercenary ships](../strategy/mercenary-ships.md), [pre-combat screen](../../rendering/precombat-screen.md), [hf_ally mod](../../mods/hf-ally.md).

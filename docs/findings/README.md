@@ -13,7 +13,7 @@ Durable answers and their evidence, grouped by the game system they explain. Evi
 | [Engine](engine/README.md) | [Source-file names](engine/source-file-names.md) | Executable internals, [GUI shell frames and Patchy stack caveats](engine/gui-shell-initializer-frame.md), [supplies-room hover, tooltips and depth](engine/supplies-room-hover-tooltip.md), logic dispatch, input and hot reload |
 | [GUI render](gui-render/README.md) | [Strategic-map GUI render path](gui-render/README.md) | Render gates, map post-process lighting and glitch, element lifecycle, hidden native arguments, [part tiles and CP1251 captions](gui-render/06-part-tiles-captions-tooltips.md) |
 | [Physics](physics/README.md) | [Hull rotation overview](physics/hull-rotation-behaviour.md) | Box2D, ship bodies, engines, stabilisers, heat and landing legs |
-| [Ships](ships/README.md) | [Ship profiles](ships/ship-profiles.md) | Ship properties, serialization, allies and battle results |
+| [Ships](ships/README.md) | [Ship profiles](ships/ship-profiles.md) | Ship properties, serialization, allies, battle results and the [editor snap/attach stale-pair bug](ships/editor-snap-attach-stale-pair.md) |
 | [Simulator](simulator/README.md) | [Research overview](simulator/simulator-research.md) | Simulation settings, reconstruction, telemetry formats and validation methods |
 | [Strategy and terrain](strategy/README.md) | [Scenario dispatcher](strategy/level-seria-dispatcher.md) | Campaign systems, reinforcements, end game, strategic missiles and battle terrain |
 
