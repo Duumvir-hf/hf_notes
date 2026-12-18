@@ -22,6 +22,7 @@ is the parent reconciliation** and resolves the one place they disagreed.
 | [04-draw-order-and-symptoms.md](04-draw-order-and-symptoms.md) | verified frame order, symptom → mechanism, routing rules, corrections |
 | [05-gui-render-element-pass.md](05-gui-render-element-pass.md) | rewritten, verified branch reference for `Gui_RenderElementPass` (34 identifiers, 30 bodies) |
 | [06-part-tiles-captions-tooltips.md](06-part-tiles-captions-tooltips.md) | `INV_SLOT` part tiles, CP1251 captions (`Gui_LookupStringByKey`), the stuck part-info card |
+| [watch-alarm-ring.md](watch-alarm-ring.md) | strategic-map watch red alarm ring: `MAPMODE_CLOCK_HR` branch, `Profile.alert` raise/decay, failed silent-strike warning path |
 | [element-pass-dispatch.md](element-pass-dispatch.md) | dispatch/control-flow evidence: compares, bodies, exits, artifacts |
 | [element-pass-semantics-a.md](element-pass-semantics-a.md) | rows 1–15 evidence, helper/ABI census, field offsets |
 | [element-pass-semantics-b.md](element-pass-semantics-b.md) | rows 16–30, globals/statics, `END_BRIEFING_TRAJ` evidence |
