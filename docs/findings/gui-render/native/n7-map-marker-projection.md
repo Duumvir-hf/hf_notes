@@ -94,7 +94,8 @@ and the `MapShipBody` world position is at `Body+0x128/+0x12c`.
 `MapShip_FollowRoute` (`0x1401186a0`, formerly `MapShipBody_FollowRoute`) steers each
 `MapShipBody` toward `MapGrid_CellToWorldPosition` with a rate limit and a 20-unit step
 clamp. For the lead cell `(0, 0)`, the grid position is `fleet+0x150` plus a formation
-offset of `5 * floor((childrenNumber - 1) / 7)` along the fleet heading, and while moving
+offset of `5 * floor((childrenNumber - 1) / 7)` along the fleet heading (`MapShip.curs`
+at `MapShip+0x98`; the plate previously said `+0x9c`, which is `prevCurs`), and while moving
 the body can additionally trail the logical anchor. `Escadra_ClearMapShips` (`0x1400f0f00`,
 formerly `MapShipBody_ClearOwnerList`) empties the list on the ground.
 

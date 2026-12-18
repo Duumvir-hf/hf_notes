@@ -1,6 +1,8 @@
 # Screen_UpdateLevelSeria: the SCR_* scenario dispatcher
 
-Status: partial. Names, addresses and string references only; the body was NOT read.
+Status: verified on 1.163 (2026-12-17 GIGAGHIDRAFIX pass) from the cached 11,166-line
+decompile in [../../ghidra/2026-12-13/seria/README.md](../../ghidra/2026-12-13/seria/README.md)
+plus live read-only checks. The v1.151 material below remains label/address notes only.
 
 Source: read-only Ghidra scripts over the v1.151 and v1.163 programs.
 
@@ -41,9 +43,11 @@ Earlier notes mention it: [version-differences.md](../../version-differences.md)
 
 ## v1.163
 
-* One function, `Screen_UpdateLevelSeria`, at `0x1402ac970`, 29,456 bytes.
+* One function entry, `Screen_UpdateLevelSeria` (renamed `Scene_UpdateLevelScript` in the 2026-12-17 pass), at `0x1402ac970`; the defined body is 29,456 bytes in 18 chunks over the 109,658-byte span `0x1402ac970..0x1402c75c9` (`0x1ac5a`; 17 gaps, 80,202 bytes). The gaps hold 16,415 instructions and 2,813 `CALL` instructions (2,415 address-operand + 398 indirect; 214 direct targets); about 105-106 direct targets are missing this function from `getCallingFunctions`. Use raw xrefs for gap callees until the function-body coverage is fixed. The gaps are unowned MSVC switch-case blocks (0 overlaps across all 17 gaps); the cached 11,166-line decompile already includes gap code, so body repair fixes caller edges rather than decompile size. **2026-12-17 update:** all 17 gaps were verified fully instruction-covered and unioned into the function body (`setBody`); body is now one contiguous 109,658-byte range, 22,513 instructions / 3,750 CALLs, `missingCaller=0`.
 * String references (each referenced once, all from this function): SCR_HALL `0x140375030`, SCR_PRESELECT `0x1403750f8`, SCR_REINFORCE `0x140375148`, SCR_EDITOR `0x140375168`, SCR_MAP `0x1403751a0`, SCR_BUILDER `0x140375618`, SCR_COMBAT `0x1403758b8`, SCR_CREDITS `0x140375aa0`.
-* Size mismatch (labelled span about 96 KB in 1.151 vs 29 KB): either Ghidra split the flow differently or the code changed. Not verified which.
+* Size mismatch (labelled span about 96 KB in 1.151 vs 29 KB defined body in
+  1.163): the 1.163 body is fragmented in Ghidra across the 109,658-byte span; the
+  remaining gap code is still within the same dispatcher flow.
 
 ## Neighbours
 
@@ -58,9 +62,19 @@ Earlier notes mention it: [version-differences.md](../../version-differences.md)
 
 "n/a" means not looked up, not absent.
 
-## What it is [guess from names only]
+## What it is (verified 2026-12-17)
 
-A dispatcher over level-script / screen identifiers (`SCR_*`): hall, preselect, reinforce, editor, map, builder, combat, credits, and in 1.151 also the test / ruins / missile / bombers / crafts-vs-crafts scenes. Untested whether it selects by a string compare, an id, or the value `Scene_RequestLevelLoad` stores.
+Per-frame level-script scene state machine, not a scene loader. It compares
+`g_levelScriptName` against 30 `SCR_*` names (`SCR_EMPTY`, `SCR_START`,
+`SCR_TITLE`, `SCR_INTERMEDIA_01..03`, `SCR_HALL`, ..., `SCR_CREDITS`), requests
+scenes via `Scene_RequestLevelLoad` (`0x14025afd0`, 27 calls, 13 distinct `.seria`
+names), returns early when `SeriaToLoad.length` (`0x1403c13a0`) is non-zero
+(`0x1402aca1d`), and advances the shared scene key `g_sceneState` (`0x147fc6fc4`,
+`int`) through its state-machine cases via `INC dword [0x147fc6fc4]` at
+`0x1402c755c`. The `state == 0` (`SCR_CREDITS`) path sets it to 1. Because the
+name suggests a one-shot screen-status reset while the body is the ongoing scene
+update loop, the 2026-12-17 pass proposes `Scene_UpdateLevelScript` (recorded in
+the Ghidra change log once applied).
 
 ## Tooling note
 

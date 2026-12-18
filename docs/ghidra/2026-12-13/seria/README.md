@@ -97,10 +97,30 @@ re-running the script.
 
 * Strings are compared with `memcmp`/`stringCompLengthAndContent` against
   `g_levelScriptName` (`SCR_EMPTY`, `SCR_START`, `SCR_TITLE`, `SCR_INTERMEDIA_01..03`,
-  `SCR_HALL`, ...), each arm setting the seria via `SetLevelSeriaToLoad_` and
-  initialising scene/fleet/GUI.
-* A second dispatch reads the global screen key `DAT_147fc6fc4` (cases `0..7`, `9`,
-  `10`, `0xb`, `0x14..0x17`, `0x1e`, `100`), which is the GUI/state machine half of
-  the function.
-* The function ends by resetting `DAT_147fc6fc4 = 1`, which is why it is called on
-  every screen change.
+  `SCR_HALL`, ...): 30 `SCR_*` arms, each calling `Scene_RequestLevelLoad`
+  (`0x14025afd0`, 27 call sites, 13 distinct `.seria` names) and initialising
+  scene/fleet/GUI. Earlier notes called the callee `SetLevelSeriaToLoad_`.
+* Early return when `SeriaToLoad.length` (`0x1403c13a0`) is non-zero
+  (`0x1402aca1d`: `CMP qword [0x1403c13a0],RAX; JNZ 0x1402c7562`).
+* A second dispatch reads the shared scene key `g_sceneState` (`DAT_147fc6fc4`,
+  `int`; cases `0..7`, `9`, `10`, `0xb`, `0x14..0x17`, `0x1e`, `100`), the
+  state-machine half of the function.
+* The function exits through a shared path that increments `g_sceneState` at
+  `0x1402c755c` (`INC dword [0x147fc6fc4]`), not a constant reset to 1. The
+  `state == 0` (`SCR_CREDITS`) path sets it to 1.
+* Ghidra function-body coverage is fragmented: the defined body is 29,456 bytes
+  in 18 chunks over the 109,658-byte span `0x1402ac970..0x1402c75c9` (`0x1ac5a`),
+  with 17 gaps (80,202 bytes) holding 16,415 instructions and 2,813 `CALL`
+  instructions (2,415 address-operand + 398 indirect; 214 direct targets). About
+  105-106 direct targets are missing this function from `getCallingFunctions`;
+  trust raw xrefs over caller lists for gap callees until the body coverage is
+  fixed. The gaps are unowned MSVC switch-case blocks (all 17 checked with
+  `getFunctionsOverlapping`: 0 overlapping functions). The cached 11,166-line
+  decompile **already includes gap code** (Ghidra's decompiler follows control
+  flow outside `getBody()`; calls to `GUI_initializeFleetMapGui` at line 6504 and
+  `SCR_MISSILE_SpawnDefenders` at line 5390 are in gaps), so repairing the body
+  fixes caller edges/stray `UndefinedFunction_` artifacts rather than decompile
+  size. **2026-12-17 update:** the 17 gaps were verified unowned and fully
+  instruction-covered, then unioned via `Function.setBody`; the body is now one
+  contiguous 109,658-byte range (`missingCaller=0`, function count unchanged at
+  5,719). Function renamed `Scene_UpdateLevelScript`.
