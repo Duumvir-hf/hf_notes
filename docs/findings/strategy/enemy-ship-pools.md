@@ -193,6 +193,8 @@ Dedicated non-budget composer (up to 30 convoys at campaign start via
   are `Scene_ResetGlobalLinks` (`0x14028dd3f`, gated on `0x147fc6f80` which
   `SetSkirmishFlagsFromLevelName` `0x1402db350` sets only for `*Skirmish.seria`)
   and `Screen_UpdateLevelSeria` (`0x1402c3fa2`, inside `scene == "SCR_COMBAT_SKIRMISH"`).
+  Slot-id -> budget-argument tuples (1..16 + computed ones) and the full skirmish flow are in
+  [skirmish-mode.md](skirmish-mode.md) §6/§9.
 * **`Shipworks_BuildTestFightShips` (`0x140206950`):**
   Despite its Ghidra name, its sole caller is `GUI_ClickFunc` `0x14013df2e` on GUI
   button **`"EDC_TEST_FIGHT"`** — the Shipworks Editor `TEST` dialog (`SMALL`,

@@ -10,5 +10,6 @@
 - [Shared `500.0f` literal and its 85 readers](global-500-readers.md)
 - [Mouse sensitivity](mouse-sensitivity.md)
 - [Mod and data hot-reload feasibility](hot-reload-feasibility.md)
+- [Version-change ship design migration (`migrateShipDesigns`)](ship-design-migration.md)
 
 Related: [hf_ai hot-config reload](../ai/hf-ai-hot-config-reload.md), [scenario dispatcher](../strategy/level-seria-dispatcher.md).

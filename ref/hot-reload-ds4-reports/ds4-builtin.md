@@ -526,8 +526,7 @@ thread); it also only logs a line when a folder is missing.
 ### 6.7 Version-based ship migration: `loadShipBackups_` 0x14023cd00
 
 Referenced from `PreLoadLibraries_` (0x140234903) and by the string `Ships_backup/` (0x140370c30). `[code]` for both.
-`[guess]`: it is the "the game version changed, restore/migrate the player's `Ships/*.seria` from
-`Ships_backup/`" helper. This is the game's own precedent for *automatically re-reading and rewriting* player data
+`[code, re-read 2026-12-19; full notes in ../../findings/engine/ship-design-migration.md]`: `migrateShipDesigns` (not `loadShipBackups_`) runs when the stored Config.ini `CORE_LAST_LOADED_VERSION` differs from `GetGameVersionString` (`"%.2f"` of `GameVersionFloat` `0x1403c0de0`). It copies `Ships/*` to `Ships_backup/`, converts each `Ships/*.seria` through `Ship_RecreateFromDesign` `0x14023a460` (old `memmoveMAIN`) or fallback `Ship_RecreateFromBackup` `0x14023c820`, refreshes stats/cards and re-serializes the file. It is still the game's own precedent for *automatically re-reading and rewriting* player data
 at a version boundary — relevant if a mod ever needs to migrate its own data files.
 
 ### 6.8 Localisation: `LoadDialogue` 0x1402253a0 — a real, safe, in-place reload
