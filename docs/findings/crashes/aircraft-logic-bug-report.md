@@ -24,7 +24,7 @@ All addresses v1.163. "Ghidra name now" is what the program shows today; "Propos
 
 **The brain is allocated with `New(0x1b0)` = 432 bytes at all three creation sites [V].**
 
-Crash call chain (return addresses from the megalog, session 1792493861, game t=82.64 s) [log]: `0x140010a51` <- `0x14000fd71` (`aircraftStateHandler`) <- `0x14000f834` (`AircraftLogic_Tick`) <- `0x140038f81` (`creatureLogic` plane case) <- `0x140054b5f` (`FUN_140054b20`, per-body update) <- `0x140127a05` <- `0x1401275dc` (`SomethingGameTask`) <- `0x1401a8ed1` <- `0x14017e26a` ... Registers at the fault: `R14 = RDI = 0x13c8fe40` (= the brain, `this`), `RBX = RAX = 0x13c8ff90` (= `this + 0x150`, the target link), fault address `0x13c90204` = `this + 0x3c4`, an unmapped page [log].
+Crash call chain (return addresses from the megalog, session 1792493861, game t=82.64 s) [log]: `0x140010a51` <- `0x14000fd71` (`aircraftStateHandler`) <- `0x14000f834` (`AircraftLogic_Tick`) <- `0x140038f81` (`creatureLogic` plane case) <- `0x140054b5f` (`Part_UpdateDispatch`, per-body update) <- `0x140127a05` <- `0x1401275dc` (`SomethingGameTask`) <- `0x1401a8ed1` <- `0x14017e26a` ... Registers at the fault: `R14 = RDI = 0x13c8fe40` (= the brain, `this`), `RBX = RAX = 0x13c8ff90` (= `this + 0x150`, the target link), fault address `0x13c90204` = `this + 0x3c4`, an unmapped page [log].
 
 ## 2. The faulting code, raw bytes [V]
 ```
@@ -47,12 +47,12 @@ In decompile form (Ghidra, cleaned): `if (this[+0x108]==0 || this[+0x48]==0 || t
 ## 3. Which object each offset really belongs to [V unless noted]
 | Offset | Used as | Really a field of | In bounds of the 0x1b0 brain? |
 |---|---|---|---|
-| `+0x50` | owner plane **body** pointer (`FUN_14000f7a0`, this function's second block) | brain | yes |
+| `+0x50` | owner plane **body** pointer (`AircraftLogic_Tick`, this function's second block) | brain | yes |
 | `+0x118` | state selector, 6 after construction | brain | yes |
 | `+0x128`, `+0x138` | two fields tested for "non-zero" (also in the state-5 handler `0x140010340`); that they mean "has weapon/payload" is a [guess] | brain | yes |
 | `+0x150` (`+0x158` node) | current target link (`SetLink`, `ReassignLinkNode`) | brain | yes |
 | `+0x190` (= `+400`) | second state ("phase") | brain | yes |
-| `+0xc8` | side id, passed to `FUN_140220120` (friend check) | brain | yes |
+| `+0xc8` | side id, passed to `SideIdsSameOrParent` (friend check) | brain | yes |
 | `+0x48` | alive flag/state (0 = dead) | both (Node base class) | yes, harmless |
 | `+0x108` | child-list pointer | both (Node base class) [guess: same layout in both] | yes, harmless |
 | **`+0x3c4`** | **logic id, 500 = plane** | **plane body only** | **NO: 0x214 bytes past the end -> out-of-bounds read** |
@@ -60,11 +60,11 @@ In decompile form (Ghidra, cleaned): `if (this[+0x108]==0 || this[+0x48]==0 || t
 The same function's second block reads the owner correctly: `owner = *(this+0x50)`, then `owner+0x48`, `owner+0x3c4 == 500`, `owner+0xa20`, `*(owner.brain+400)`. So the author knew the body/brain split; the first block simply uses `this` where a body pointer was needed.
 
 ## 4. What the code is trying to do (intended logic)
-**What the function does overall [V]:** "re-pick the attack target of this aircraft". Clear the target (`SetLink(this+0x150, 0)`), then if it has no usable target and still has payload (`+0x128`/`+0x138`) it scans ALL ships (`DAT_143faa5d8`), keeps hostile (`FUN_140220120` false), alive, not evac pods, not prize ships (`+0xc19`), scores each by `distance^2 / (1 - (angle/pi)^3)` where angle = between the plane's velocity and the direction to the ship (prefers ships ahead), counts how many aircraft already attack each ship (a map built by `0x14000a030`), and picks the ship with the **fewest attackers** (ties: lowest score). If the target changed it sets the phase `+0x190` to 3 (attack) or 7 and logs `STATE_ATTACK`. So the "usual path" = **load-balanced target choice: aircraft spread over enemy ships.**
+**What the function does overall [V]:** "re-pick the attack target of this aircraft". Clear the target (`SetLink(this+0x150, 0)`), then if it has no usable target and still has payload (`+0x128`/`+0x138`) it scans ALL ships (`DAT_143faa5d8`), keeps hostile (`SideIdsSameOrParent` false), alive, not evac pods, not prize ships (`+0xc19`), scores each by `distance^2 / (1 - (angle/pi)^3)` where angle = between the plane's velocity and the direction to the ship (prefers ships ahead), counts how many aircraft already attack each ship (a map built by `0x14000a030`), and picks the ship with the **fewest attackers** (ties: lowest score). If the target changed it sets the phase `+0x190` to 3 (attack) or 7 and logs `STATE_ATTACK`. So the "usual path" = **load-balanced target choice: aircraft spread over enemy ships.**
 
 **What the first test is for [guess]:** the else-branch copies another brain's target (`ReassignLinkNode(this.link, other.link)`) when `other` is a live plane whose phase is not 6/7. That reads as **"follow the target of another plane (a leader/wingman) if it is already engaged; otherwise choose your own"**.
 Evidence: (a) [V] the else-branch is exactly "copy someone else's target link"; (b) [V] the test asks "alive, has children, logic 500, has a brain, brain phase not 6/7", all questions about *another plane body*. **It cannot be the owner:** the owner's brain is `this` (the owner's `+0xa20` points back to this brain, see `creatureLogic`), so the else-branch would copy the brain's own target onto itself (no effect), and its conditions (owner alive, plane, brain phase not 6/7) are a subset of what the "choose a target" block requires anyway, which would make the retarget block unreachable [V logic from the two decompiled blocks].
-**Which pointer should be followed [unknown]:** a brain field that points at the leader/wing body. I could not identify it. Candidates are pointer fields in the brain's first `0x150` bytes near the owner pointer (`+0x58`/`+0x60`) or the two `+0x128/+0x138` fields; confirming needs where the aircraft group is built (`0x14000a030`, `FUN_14000f7a0` neighbours) [guess].
+**Which pointer should be followed [unknown]:** a brain field that points at the leader/wing body. I could not identify it. Candidates are pointer fields in the brain's first `0x150` bytes near the owner pointer (`+0x58`/`+0x60`) or the two `+0x128/+0x138` fields; confirming needs where the aircraft group is built (`0x14000a030`, `AircraftLogic_Tick` neighbours) [guess].
 **What would happen if it worked [guess]:** the aircraft of a group would adopt the leader's target (focus fire) instead of all load-balancing independently. **What happens today [V reading]:** the test practically never selects the else-branch, so every plane always runs the independent load-balanced choice; the leader-follow feature is dead code. Gameplay effect is small: planes still spread over targets.
 
 ## 5. One bug or two? (the user's question)

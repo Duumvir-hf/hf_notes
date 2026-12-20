@@ -27,9 +27,9 @@ Question: where can a mod draw its own text (the elevation hints) so it looks na
 
 `IsInEditor` is `0x1403ef368`, the same editor-active flag the elevation mod polls. The call to `0x140300db0` is at **`0x140300d63`**, bytes `E8 48 00 00 00` (rel32).
 
-Both `0x140300db0` and `0x14030f250` call the **label pass `0x1400d4380`** (body `0x1400d4380`-`0x1400d6f63`, Ghidra `rep_1400cf430_VCRUNTIME140.DLL::memmove`; the number in a `rep_` name is the 1.151 address, see [setup](../docs/setup.md)). So call it "the shipworks/editor label pass, also reached from the non-editor branch", not simply "the editor draw". `0x1400d6f70` (body to `0x1400da61c`) is a second label function called from it. The 38 KB `FUN_1400c7400` is the editor GUI **builder**, run once when the editor opens; it draws nothing.
+Both `0x140300db0` and `0x14030f250` call the **label pass `0x1400d4380`** (body `0x1400d4380`-`0x1400d6f63`, Ghidra `rep_1400cf430_VCRUNTIME140.DLL::memmove`; the number in a `rep_` name is the 1.151 address, see [setup](../docs/setup.md)). So call it "the shipworks/editor label pass, also reached from the non-editor branch", not simply "the editor draw". `0x1400d6f70` (body to `0x1400da61c`) is a second label function called from it. The 38 KB `Shipworks_BuildDesignBrowserScreen` is the editor GUI **builder**, run once when the editor opens; it draws nothing.
 
-Rest of `SomethingVideoTask` [code, shallow]: it drives shader parameters with `compareAndUpdateFloatArray_` on GUI objects (`DAT_143a139a8`, `DAT_143a13a20`, `DAT_143a139d0`, `DAT_143a13a58`), binds targets with `FUN_1400835a0`, renders sprites such as `DAT_14800ee20` with `FUN_1401725c0`, and scales to the window when `ScreenWidth`/`ScreenHeight` differ from `graphicsFrameWidth`/`graphicsFrameHeight`. [guess] The level is drawn to an internal target, post-processed through the shader objects, then composited to the backbuffer with letterboxing; not confirmed until the renderer callees are read.
+Rest of `SomethingVideoTask` [code, shallow]: it drives shader parameters with `compareAndUpdateFloatArray_` on GUI objects (`DAT_143a139a8`, `DAT_143a13a20`, `DAT_143a139d0`, `DAT_143a13a58`), binds targets with `D3DEngine_DrawVertices1ToTarget`, renders sprites such as `DAT_14800ee20` with `Gfx_QuadPositionFromExtents`, and scales to the window when `ScreenWidth`/`ScreenHeight` differ from `graphicsFrameWidth`/`graphicsFrameHeight`. [guess] The level is drawn to an internal target, post-processed through the shader objects, then composited to the backbuffer with letterboxing; not confirmed until the renderer callees are read.
 
 ## The text path is stock `hgeFont` [code]
 The font object matches `hgefont.h` field for field (64-bit: `hTexture` is 8 bytes):
@@ -50,7 +50,7 @@ The font object matches `hgefont.h` field for field (64-bit: `hTexture` is 8 byt
 | `0x14016f120` | `hgeFont::SetColor` | loops the 256 letters. |
 | `0x14016f0c0` | `hgeFont::SetBlendMode` | sets `+0x1028` and each sprite `+0x168`. |
 | `0x1401a8710` | get-font-and-style helper `(name, float scale, int blend, uint color)` | `GetFont` through `Media_res`, sets `fScale`, `SetBlendMode`, `SetColor` if `color != 0`, returns the font. |
-| `0x1401703e0` | `hgeResourceManager::GetFont` | `CopyNameIntoMedia?(mgr, 9, name)` then vtable slot 1; 9 is `RES_FONT` in `resources.h`. |
+| `0x1401703e0` | `hgeResourceManager::GetFont` | `ResManager_FindRecord(mgr, 9, name)` then vtable slot 1; 9 is `RES_FONT` in `resources.h`. |
 | `0x140172aa0` / `0x1401725c0` | sprite `RenderEx(sprite, x, y, rot, hscale, vscale)` / `Render(sprite, x, y)` [likely] | `0x140172ee0` role unknown. |
 | `0x1401ae090` | localised string lookup `(std::string* out, key)` | FNV-1a 64 (`0xcbf29ce484222325`, prime `0x100000001b3`) into the table `DAT_143a1c3b8`/`DAT_143a1c3a8`, mask `DAT_143a1c3d0`. |
 
@@ -115,7 +115,7 @@ Shipped in the QoL fork `elevation` branch ([elevation](../docs/mods/elevation.m
 * Coordinate space on screens that are not 16:9 (it is the 1920x1080 virtual frame on 2560x1440 [game]); VideoTask letterboxes when screen and frame sizes differ, text should follow the frame target but is unproven.
 * Whether every game caller restyles the font before use.
 * Whether any state drops draws when no scene is open (stock HGE batches quads and drops them outside a scene; this game's renderer is unknown).
-* Next RE chunk: the sprite path (`0x1401725c0`, `0x140172aa0`, `0x140172ee0`), the renderer object behind HGE slot `+0x2e8`, the target bind `0x1400835a0`, the shader setters (`FUN_1400a0320`, `FUN_1400a0010`, `compareAndUpdateFloatArray_` `0x1400a04e0`).
+* Next RE chunk: the sprite path (`0x1401725c0`, `0x140172aa0`, `0x140172ee0`), the renderer object behind HGE slot `+0x2e8`, the target bind `0x1400835a0`, the shader setters (`Property_SetReferenceAt`, `Property_SetFloat`, `compareAndUpdateFloatArray_` `0x1400a04e0`).
 
 ## Live-test recipe
 1. Draw a test string from the wrapped call at `0x140303fb4` (as `hf_draw_test` does) on a 4:3 or 21:9 setup and in the other editor states (part held, test drive, dialogs, save/load screen).

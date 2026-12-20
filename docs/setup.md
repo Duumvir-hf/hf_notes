@@ -9,7 +9,7 @@ Runs under Proton on Linux; our DLLs are plain 64-bit Windows DLLs.
   instruction bytes at the sites we compared, but a different section layout (`.bind` section, split `.data`) and fewer analysed functions than the unpacked program.
   Neither is a full-file hash match; verify patch-site bytes before trusting an address on a new build.
 * Ghidra + a Ghidra MCP bridge: decompile, xrefs, `search_instructions`, `disassemble_bytes`, `read_memory`.
-  Huge functions (the scenario script `FUN_1402ac970`) time out: read the jump tables with `read_memory` and disassemble the blocks.
+  Huge functions (the scenario script `Scene_UpdateLevelScript`) time out: read the jump tables with `read_memory` and disassemble the blocks.
 * Cheapest live probe: a **log-only hook in our own DLL** that writes what it sees, driven by a test the player performs.
   `gdb` attach also works with `kernel.yama.ptrace_scope=0` (restore it to 1 afterwards).
 * Naming: `FUN_...` are Ghidra auto names; named ones come from public work (ShipworksExtended, highfleet-qol) or from us.
@@ -40,7 +40,7 @@ There is no injector: the loader is a **proxy DLL**. The game already loads `bas
 * **Loading mods:** every `*.dll` in `Modloader/mods` (directory order, no sorting), `LoadLibrary`, set up per-mod logging, call optional `version(const char*)` then optional `init()`. A false return only logs an error and loading goes on; a missing export only logs a warning. Libraries are never unloaded (`mem::forget`).
 
 ## Third-party mods we depend on (addresses from ShipworksExtended, 1.163)
-* **ShipworksExtended** palette: `DefinePartEx` `0x14021b190`, `CreateLibraryEx` `0x14027f200`, `MakeGlobalEx` `0x140194de0` (the smart-ref assign `FUN_140194de0`), `New` `0x140334094`, editor libraries at `0x1403bd400..` (stride 0x18), `EditorParts` global `0x143a139f0`. It reads `Modloader/config/Shipworks.json`; the file appears after the first run with the mod (keys in `formats.md`).
+* **ShipworksExtended** palette: `DefinePartEx` `0x14021b190`, `CreateLibraryEx` `0x14027f200`, `MakeGlobalEx` `0x140194de0` (the smart-ref assign `SetLink`), `New` `0x140334094`, editor libraries at `0x1403bd400..` (stride 0x18), `EditorParts` global `0x143a139f0`. It reads `Modloader/config/Shipworks.json`; the file appears after the first run with the mod (keys in `formats.md`).
 * **Shops** come from logdot's highfleet-qol (`Modloader/config/qol.json`): `enable_shop_parts` and `shop_parts.<ID> = [{probability, min_parts, max_parts, city_types}]`. Rolled **only when a city's shop is first generated**. City types: 1 UR, 2 repair, 3 merchant, 4 fuel, 5 intel, 6 mercenary, 7 fleet HQ.
 
 ## Build

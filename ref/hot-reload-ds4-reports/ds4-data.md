@@ -46,7 +46,7 @@ becomes a *permanent file change* at quit, whether the mod wants that or not. De
 |---|---|---|
 | `StatListBase` (vector begin, `Stats**`) | `0x143a33bf0` | `[code]` `GetStats` `0x140281e00`: `MOV RDX,qword ptr [0x143a33bf0]` |
 | `StatListMax` (vector end) | `0x143a33bf8` | `[code]` same, `MOV RCX,qword ptr [0x143a33bf8]` |
-| vector capacity | `0x143a33c00` | `[code]` `FUN_14034ee20` `0x14034ee20`: `DAT_143a33c00 - StatListBase` in the free path |
+| vector capacity | `0x143a33c00` | `[code]` `DtorGlobal_StatList` `0x14034ee20`: `DAT_143a33c00 - StatListBase` in the free path |
 | name → index map (MSVC `std::map` root) | `0x143a33c08` | `[code]` `GetPartIndex` `0x140281cc0` walks it, `compareEscadraString` on key at node+0x20, value at node+0x40 (int) |
 | `ObjectsLibrary` singleton pointer | `0x143a1c428` | `[code]` ctor `0x140281538`: `MOV qword ptr [0x143a1c428],RDI`; also `ObjectsLibrarySingleton` symbol |
 | record class code / size | `0x803` (2051) / `0x188` | `[code]` factory `DynNewSerializable` `0x1402024e0`: `param_1 == 0x803` → `New(0x188)` → `initStats2` `0x140281660` |
@@ -90,7 +90,7 @@ pPVar1[1].propertyName.string.ptr = (char *)&StatListBase;   /* the vector */
 
 The `5` is a *type tag* [guess: the scalar "m_keycode" property in the Keybind class writes `0` at
 the same offset, so 0 = scalar and 5 = dynamic vector; the deserializer that reads it is
-`DeserializeDynamic`]. Either way the property points at the global vector, which is what matters
+`VProperty_DeserializeDynamic`]. Either way the property points at the global vector, which is what matters
 below.
 
 So the whole table is **one serializable property of a singleton**, bound directly to the global
@@ -135,7 +135,7 @@ then parse and push fresh elements**. Concretely for `m_stats`:
   (the records stay allocated and keep their content);
 * a re-load therefore **replaces** the table rather than growing it — but a load that fails
   *after* the clear leaves the table **empty** (worst case, see risks);
-* the elements are pushed by `DeserializeDynamic` `0x140190660` `[code]`:
+* the elements are pushed by `VProperty_DeserializeDynamic` `0x140190660` `[code]`:
   `lVar1 = _atoi64(ObjectCode); DynNewSerializable(lVar1); *pInsertPos = plVar2; pVec[1] += 8;`
   (or `vec_realloc_insert`) — one element per `m_stats=<code>` line, appended in file order;
 * the name → index map is **not** cleared by this pass (it lives in separate globals), see 1.4.
@@ -160,11 +160,11 @@ goes to NULL stats and the records are leaked. It is a teardown, not a usable ed
 `GetPartIndex(EscadraName* name)` `0x140281cc0` `[code]`: a plain `std::map` walk
 (`compareEscadraString((node+0x20), name)`), returning `*(int*)(node+0x40)` or `-1`.
 
-The map is filled by `FUN_140281fa0`, which is **vtable slot +0x30 of the ObjectsLibrary**
+The map is filled by `BuildStatsNameIndexMap`, which is **vtable slot +0x30 of the ObjectsLibrary**
 (vtable `0x140372fd8`: `+0x00` dtor `0x140281aa0`, `+0x10` Serialize, `+0x18` Deserialize,
 `+0x30` `0x140281fa0`) `[code]` (`read_memory` of the vtable, plus `LEA RAX,[0x140372fd8]` in the
 ctor). `ISerializable::Deserialize` calls it as the *last* step: `(*(code *)this->vfTable->calc_angle_cache_)(this);`.
-`FUN_140281fa0` `[code]` walks `StatListBase..StatListMax`, takes the name from `record+0x48`
+`BuildStatsNameIndexMap` `[code]` walks `StatListBase..StatListMax`, takes the name from `record+0x48`
 (an `EscadraName`, i.e. `m_oid`) and inserts `name -> i` **only if the name is not already in the
 map** (`if (found) { ... }` → the insert branch is only taken when the key is absent; the found
 branch does not rewrite the stored index).
@@ -331,11 +331,11 @@ AssignRandomId(ALL_PARTS,1);
 then the same pattern for `DAT_143a13a08` (`LIB_TOWN`, `Objects/Town`), `DAT_143a13a28`
 (`LIB_GROUND`, `Objects/Land`), `DAT_143a13a40` (`LIB_ROCK`, `Objects/Rock`),
 `DAT_143a13a50` (`LIB_DOCS`, `Objects/Docs`), `newNode_` (`LIB_SHIPS`, `Objects/Designs` +
-`Ships`), finishing with the per-file ship loader `rep_1401a0a70_LoadSeriaFile` for each ship
+`Ships`), finishing with the per-file ship loader `Ship_LoadSeriaAndMarkPrize` for each ship
 file. Note `ALL_PARTS` is a **raw global**, assigned without freeing the previous value.
 
 `loadSeriaForLibraries_` `0x1400d09a0` (called from the editor/shipworks entry
-`FUN_1400beea0`, itself called from `SomethingWithLevelSerias` `0x1402ac970`) `[code]`:
+`Scene_InitializeForMode`, itself called from `SomethingWithLevelSerias` `0x1402ac970`) `[code]`:
 
 ```
 this = (Node *)New(0x128);  node = (void *)Node::Node(this);
@@ -410,7 +410,7 @@ wipes them — which is the shape the Shipworks-style mods already have.
 
 ### 2.4 What a *ships* re-read would mean
 
-`LoadSeriaFile` on a ship file (`rep_1401a0a70_LoadSeriaFile` `0x1401b08a0`) `[code]` always
+`LoadSeriaFile` on a ship file (`Ship_LoadSeriaAndMarkPrize` `0x1401b08a0`) `[code]` always
 builds a **fresh `Node`** (`this = New(0x128); container = Node::Node(this); LoadSeriaFile(container, path)`),
 runs the post-load passes, and the *caller* adds that container to the ship library
 (`PreLoadLibraries_` does `(*(code *)newNode_->vfTable[1].Serialize)(newNode_, container, 0, 0)`).
@@ -440,7 +440,7 @@ every node (`free(puVar1)` after freeing the key); (c) `LoadDialogue` **resets i
 re-running it is a genuine replace, not an append — a cleaner reset than the OL.seria path of
 §1.3, because here the old entries are actually freed.
 
-Lookup `FUN_1401ae090` `[code]` = `bool getString(const char* key, std::string* out)`:
+Lookup `Gui_LookupStringByKey` `[code]` = `bool getString(const char* key, std::string* out)`:
 FNV-1a hash (`0xcbf29ce484222325`, prime `0x100000001b3`) of the key, walk the bucket list,
 `memcmp`, then **copy** the value into the caller's `std::string`. So no caller keeps a pointer
 into the table; clearing it cannot dangle a previously fetched string.
@@ -498,7 +498,7 @@ pvVar5 = MediaClassConstructor(local_58,"Media/media.res");   -> Media_res
 cVar2 = (**(code **)(*HGE + 8))();                            /* resource init / parse */
 ArrayLoadedByMedia_res = (**(code **)(*HGE + 0x2e8))();       /* find files under Media/Tex */
 rep_wrap_0_VCOMP140_DLL___vcomp_fork(Media_res,3);            /* load atlases (parallel) */
-LoadNameIntoMedia(Media_res,"myriad_15"); LoadNameIntoMedia(Media_res,"myriad_10");
+ResManager_GetFont(Media_res,"myriad_15"); ResManager_GetFont(Media_res,"myriad_10");
 DAT_143a13958 = ...; ... 28 globals copied out of the media object ...  /* cached handles */
 ```
 
@@ -531,9 +531,9 @@ and its trigger, `SomethingPreTask` `0x140286e40` `[code]`:
 
 ```
 piVar6 = &SeriaToLoad;  if (0xf < DAT_1403c13a8) piVar6 = SeriaToLoad;
-if ((DAT_1403c13a0 == 4) && (*piVar6 == 0x74697865)) { /* "exit" */ CopyString(&SeriaToLoad,""); FUN_140211e10(); return; }
+if ((DAT_1403c13a0 == 4) && (*piVar6 == 0x74697865)) { /* "exit" */ CopyString(&SeriaToLoad,""); ExitGame(); return; }
 ...
-cVar5 = FUN_140240b90(piVar6);          /* the actual reload, on the game thread, top of frame */
+cVar5 = App_ReloadSeria(piVar6);          /* the actual reload, on the game thread, top of frame */
 CopyString((longlong *)&SeriaToLoad,"",0);
 DAT_143a11903 = 0;  DAT_143a11908 = 0;
 ```

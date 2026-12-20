@@ -32,7 +32,7 @@ The seria name is saved with the campaign, so it identifies a city across sessio
 
 | Call | Address | Signature | Return |
 |---|---|---|---|
-| `Ship_GetAmmoCount` | `0x1400f0060` | `(owner, char *name)` | stored count, 0 when absent |
+| `Location_GetAmmoCount` | `0x1400f0060` | `(owner, char *name)` | stored count, 0 when absent |
 | `AddAmmoToLocation` | `0x140110470` | `(Location *, int itemIndex, int amount)` | delta **clamped to the existing count**; **0 when it creates the item** |
 | `Location_ChangeAmmoCountByName` (old `RemoveAmmoFromLocation`) | `0x1401105b0` | `(Location *, char *name, int amount)` | same clamping rules |
 
@@ -50,9 +50,9 @@ Consequences for a mod:
 
 - never require the returned delta to equal the requested amount — that rejects a sale
   into a city holding fewer crates, and every call that creates the item;
-- take the applied amount from `Ship_GetAmmoCount` before and after the call;
+- take the applied amount from `Location_GetAmmoCount` before and after the call;
 - `supplyRoom` (`0x1401f99f0`) only builds an ammo panel when
-  `Ship_GetAmmoCount(CURRENT_LOCATION, "ITEM_...") != 0`, so an item absent from the
+  `Location_GetAmmoCount(CURRENT_LOCATION, "ITEM_...") != 0`, so an item absent from the
   list has no shelf panel.
 
 ## Name arguments are C strings

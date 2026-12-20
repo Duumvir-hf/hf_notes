@@ -95,7 +95,7 @@ The other four aircraft roles are not traced beyond the instruction and function
 | `0x1400f0698` | `Escadra_UpdateEscortOffset` | MOVSS | escort formation offset scale |
 | `0x1400f5ead` | `StrategicFleet_SelectPursuitTarget` | COMISS | pursuit range test on the map |
 | `0x14011a8df` | `Escadra_UpdateContamination` | MOVSS | contamination spread scale |
-| `0x14027b935` | `addShipsToSilentStrikeGRP?` | MOVSS | strike-group layout |
+| `0x14027b935` | `SilentStrike_UpdateMissionPanel` | MOVSS | strike-group layout |
 | `0x1402c9d42` | `SCR_COMBAT_SpawnPlayerShip` | MOVSS | battle-start offset (spawn / camera) |
 | `0x1402ce656` | `SCR_COMBAT_ReturnToMap` | MOVSS | return-to-map layout |
 | `0x1402cec87` | `SCR_COMBAT_SKIRMISH_ReturnShips` | MOVSS | skirmish return layout |

@@ -37,7 +37,7 @@ Item names (Zenith, A220, Pytor, Khiva) are the game's own. Category tags: Bug, 
 * **[Strategic]** The AI launches all its aircraft when it detects the player within strike range, so none are left for defensive interception. *(partial: cause and patch sites found, not applied)*
   * Cause and byte-level patch sites: [ai-aircraft-launch.md](findings/ai/ai-aircraft-launch.md). Not applied or run in game.
 * **[Strategic]** The AI has no evasive manoeuvring against cruise missiles on the strategic map. *(open)*
-  * Related, but interception odds, not evasion (no evasion code has been read): the intercept probabilities (75% missiles, 66% aircraft) are two literal `Random_Float` compares in `FUN_140111110`: [findings/map-air-groups.md](findings/aircraft/map-air-groups.md).
+  * Related, but interception odds, not evasion (no evasion code has been read): the intercept probabilities (75% missiles, 66% aircraft) are two literal `Random_Float` compares in `Map_ResolveMissileAndAircraftIntercepts`: [findings/map-air-groups.md](findings/aircraft/map-air-groups.md).
 * **[Tactical, exploitable]** Closing to very short range of an enemy ship in tactical combat disables all of its weapon systems. *(partial: patch sites found, not applied)*
   * Found, and a 1.163 addition: the cutoff and its patch sites are in [ai-tick-patch-sites.md](findings/ai/ai-tick-patch-sites.md) (section 1). Not applied or run in game.
 * **[Tactical, exploitable]** The AI consistently gives way to the player's ship, which gives the player easy positional advantage. *(partial: patch sites listed, guess, untested)*
@@ -103,7 +103,7 @@ Ordered by how much time each would save, not by effort. Tag: **[guess]** is an 
   kill a target, set `fleet+0x50c` directly. Each one removes a replay of the campaign from a test.
 * **Live struct watch:** pick an object (selected part, selected fleet) and show its known fields by name using the layouts in `structures.md`, updating each frame (partial: `hf_probe` watches HELD, FLEET, LOCATION and GOLD). A field list that
   disagrees with the game is then visible immediately instead of in a later log.
-* **Direct-to-scenario launcher:** call the level loader (`FUN_14025afd0`, owned by highfleet-salvo, so coordinate) to start `Missile.seria`, `Bombers.seria` and similar with chosen
+* **Direct-to-scenario launcher:** call the level loader (`Scene_RequestLevelLoad`, owned by highfleet-salvo, so coordinate) to start `Missile.seria`, `Bombers.seria` and similar with chosen
   sides, skipping the map. Needed for testing salvo and AI work (`mods/salvo.md`, `findings/map-air-groups.md`), and for reproducing the crash bugs in the roadmap on demand.
 * **Crash capture** [guess]: a vectored exception handler that logs faulting address, module, registers and a short stack, and writes a minidump. The flare-collision crash is
   currently "it crashes" with no address; this should turn it into an RVA we can open in Ghidra.

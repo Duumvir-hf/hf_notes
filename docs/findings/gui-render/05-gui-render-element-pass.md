@@ -310,7 +310,7 @@ position to `(logicF4 +0x3dc, +0x3e0)`, thickness `clamp(width/10, min 2.0)`, ta
 → `Gfx_SubmitTriangle` `0x140085f80` `[code]`.
 
 **`SUBSYSTEM`** (`0x140153988`): tracks a part at `this+0xbc0`; if it is null or
-`[part+0xb8] == 0` it calls `Body_Kill` (`vtable+0x48`, `0x140049ea0`) and returns; otherwise
+`[part+0xb8] == 0` it calls `Thunk_BodyKill` (`vtable+0x48`, `0x140049ea0`) and returns; otherwise
 it moves itself with `setXposYpos`, registers a map rect, draws a callout line and up to five
 wrapped lines (`guiS1`, `guiS2`, `logicS1`, `+0x418`, `+0x438`) in `vcr_14`, colour
 `0xffffde00` when the part is the selected one (`[0x1403eef78]+0xbc0`) `[code]`.

@@ -113,7 +113,7 @@ The retype was applied to the live program on 2026-12-09, after this study start
 | 20 | `RADIO_ENIGMA` | 0x9 | `0x140153544` / `0x14015354b` | `0x140153558`–`0x140153648` | target angle `= (2π / notePanelCount) * (float)guiI1(+0xc00)`; each `sprite->+0x60` angle moves toward it by `0.2 * frac(delta/2π)` per frame |
 | 21 | `EDC_TEST_DIF` | 0xb | `0x140153660` / `0x140153667` | `0x140153674`–`0x14015372e` | `"DIFFICULTY " + int(element->value(+0xa80))` in `dinpro_30_black`, colour `0xff656857`, one centred line at `(x, y−20)` |
 | 22 | `TARKHAN_HELP` | 0xd | `0x140153746` / `0x14015374d` | `0x14015375a`–`0x14015395b` | 3-vertex pointer from the element to `(logicF4 +0x3dc, +0x3e0)`; submitted through `HGE(0x143a119e0)->vtable[+0x2d0]` = `RenderQuadBlend110` → `Gfx_SubmitTriangle` |
-| 23 | `SUBSYSTEM` | 0x9 | `0x140153974` / `0x14015397b` | `0x140153988`–`0x140153c99` | tracked part at `this+0xbc0`; if null/dead → `Body_Kill(this)` (`vtable+0x48`); else moves itself via `setXposYpos`, registers a map rect, draws a callout line and up to 5 text lines in `vcr_14` (`0xffffde00` when selected) |
+| 23 | `SUBSYSTEM` | 0x9 | `0x140153974` / `0x14015397b` | `0x140153988`–`0x140153c99` | tracked part at `this+0xbc0`; if null/dead → `Thunk_BodyKill(this)` (`vtable+0x48`); else moves itself via `setXposYpos`, registers a map rect, draws a callout line and up to 5 text lines in `vcr_14` (`0xffffde00` when selected) |
 | 24 | `TITLE_FRAME` | 0xb | `0x140153cb2` / `0x140153cb9` | `0x140153cc6`–`0x140153d65` | if byte `0x143a1193c != 0`: `"CAMERA_FOLLOW"` in `vcr_14` at `(W/2−275, H/2−275−20)` = top-left of the centred 550×550 box |
 | 25 | `TITLE_COUNTER` | 0xd | `0x140153d7e` / `0x140153d85` | `0x140153d92`–`0x1401545fa` | `this->+0xc0c += 0.02`; formats `"RF# 84344 DD:HH:MM:SS"` (clamped 0–99 per field) into `GUI::text(+0xca8)`; `safeSetBodyPosition(this, 0.0, 225.0)` |
 | 26 | `TITLE_MARK` | 0xa | `0x140154617` / `0x14015461e` | `0x14015462b`–`0x1401547f9` | `Gui_FindElements("TITLE_MARK")`; while timer `+0xc0c > 0`, line to the first other mark within 200.0 units, `timer −= 0.02`; at 0 → `−1.0` (cooldown), then `+0.02` per frame until 0 → `0.5` |
@@ -197,7 +197,7 @@ the HGE vtable (`0x1403672f0` + `0x2d0` = `0x1403675c0`) is **`RenderQuadBlend11
 
 **23 `SUBSYSTEM`** [code] — `RBX = [this+0xbc0]`; dead when `RBX == 0` or
 `[RBX+0xb8] == 0`, in which case `MOV RAX,[R15]; CALL [RAX+0x48]` =
-**`Body_Kill` `0x140049ea0`** (not "vtable [1].field1_0x8"). Live path: `[RBX+0x210]`
+**`Thunk_BodyKill` `0x140049ea0`** (not "vtable [1].field1_0x8"). Live path: `[RBX+0x210]`
 (double) copied to a local, `CALL [RBX->vtable+0xe8]` fills a `Vec2`, `setXposYpos(this,
 &v)` (`0x1400520b0`), selection colour from `[0x1403eef78]` (`DAT_1403eef78 != 0 &&
 [singleton+0xbc0] == RBX` → `0xffffde00`, else `0xffffffff`), `Body_ProjectPointToScreen`,
@@ -305,7 +305,7 @@ then `String_Tidy`.
 | `0x1403eef78` | `DAT_1403eef78` | pointer | `0x1401539dd` | subsystem selection singleton (`+0xbc0` compared with the tracked part) |
 | `0x147fc6f88` | `Level_m_world` | pointer | `0x1401534cc` | SFX owner for the ELINT alarm |
 | `0x147fc6fca` | `DAT_147fc6fca` | byte | `0x14015347b` | ELINT alarm gate |
-| `0x14800ec00` | `DAT_14800ec00` | `GfxQuad*` | `0x140152cfc` | IRST waterfall tick quad (setSpriteFields target) |
+| `0x14800ec00` | `DAT_14800ec00` | `GfxQuad*` | `0x140152cfc` | IRST waterfall tick quad (Gfx_QuadSetColour target) |
 | `0x14800ec08` / `0xec10` | `DAT_14800ec08` / `_10` | quads | `0x140153319`, `0x14015325b` | ELINT strength bar / 12-light table |
 | `0x14800ec70` / `0xec78` | `DAT_14800ec70` / `_78` | quads | `0x140153466`, `0x14015340e` | ELINT danger lights |
 | `0x1403bd694` | `DAT_1403bd694` | float | `0x140155346` | set to `2000.0` when the booster separates; sits next to `DAT_1403bd68c` (`MAP_MAP` brightness) and `MAP_SKY_BRIGHTNESS` `0x1403bd690` |
@@ -413,7 +413,7 @@ Additional artifact claims in the input doc §2, checked:
 | `TITLE_COUNTER` timer at `param_1[1].material + 4` | timer is the unnamed float at `this+0xc0c` (`0x140153d9a`); shared with `TITLE_MARK` and `BRIEFING_COUNTER`. |
 | `EDC_TEST_DIF` "vtable `[0xb].SomethingWithProperties`" | vtable **`+0x2f8`** (`0x14015369a` → `Gui_GetNormValue` `0x14015f8d0`, returns `GUI::value +0xa80`). |
 | `TARKHAN_HELP` renders "via `Gfx_RenderTriple`" | `HGE->vtable+0x2d0` = `RenderQuadBlend110` (`0x14016cd00`) → `Gfx_SubmitTriangle` (`0x140085f80`). |
-| `SUBSYSTEM` "self-destructs via vtable `[1].field1_0x8`" | `CALL [vtable+0x48]` = `Body_Kill` (`0x140049ea0`) at `0x140153c91`. |
+| `SUBSYSTEM` "self-destructs via vtable `[1].field1_0x8`" | `CALL [vtable+0x48]` = `Thunk_BodyKill` (`0x140049ea0`) at `0x140153c91`. |
 | `END_BRIEFING_TRAJ` "resets when `param_1[1].meta != 0`" | resets when `GUI::guiI1(+0xc00) != 0` (`0x140155153`), and clears it after initialising (`0x1401552c8`). |
 | `BRIEFING_COUNTER` "updates `DAT_1403c0e60` if `> 0.98`" | it compares a fresh `HGE_RandFloat(0,1)` with `0.98`, then reads glitch power and only raises it (`0x140154d00`–`0x140154d4a`). |
 | "three branches are inverted in the decompiled `if` structure" (rows 1, 21, 28) | at the assembly level all three have a **contiguous body immediately after the compare** (`MAPMODE_CLOCK_HR` `0x14014f476`, `EDC_TEST_DIF` `0x140153674`, `END_BRIEFING_TRAJ` `0x140154d6e`). "Body at bottom" describes Ghidra's nested-else rendering, not the binary. |
@@ -436,7 +436,7 @@ Confirmed `[code]`:
    strings, 39 callees.
 5. `BRIEFING_COUNTER` is the only writer of `0x1403c0e60` inside this function, and it only
    raises it, with `p ≈ 0.02` per frame.
-6. `SUBSYSTEM` kills itself through `Body_Kill`; `RADIO_ENIGMA` targets `guiI1`.
+6. `SUBSYSTEM` kills itself through `Thunk_BodyKill`; `RADIO_ENIGMA` targets `guiI1`.
 
 Uncertain / not read:
 

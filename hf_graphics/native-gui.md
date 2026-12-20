@@ -301,3 +301,23 @@ For the rich label specifically, see [rich-text-cells.md](rich-text-cells.md): t
 `+0x920`, its quad scale is `ambient (+0xa14)`, and its alpha is `computedOpacity (+0x98c)`, so those
 three are the ones to check first when a hand-built label is invisible.
 
+## Pixel-snap phase for custom GUI sprites [code; game 2026-12-20]
+
+`Sprite_PrepareRenderQuad 0x1402e02c0` floors a sprite's final screen point to whole pixels when
+`Sprite.snapPixels` is nonzero (default `1`), the effective draw scale is exactly `1.0` on both
+axes, and the angle is a multiple of π/2. The floor is applied **after** adding
+`Sprite.position` (`+0x58/+0x5c`) to the body's `screenPos` (`+0x95c/+0x960`).
+
+* A unit-scale child drawn over a native panel must use the same fractional rest phase as the
+  panel art, or it will cross integer pixel boundaries at a different fractional shake offset
+  and jitter by 1 px relative to the panel. On `MAPMODE_FLEET` (screen rest `1505.5, 540.0`)
+  the phase is X `.5`, Y `.0`; the CCU artillery button uses `(1292.5, 280.0)`.
+* A scaled sprite (for example the CCU knobs and shell icon at scale `0.5`) fails the
+  `finalScale == 1.0` test and is never snapped. To align it with a moving panel, read the
+  panel's live offset (`position - base` at `+0x128/+0x12c` vs `+0x488/+0x48c`) at a render seam
+  before the panel's marker layer is drawn, compute
+  `correction = (floor(offset_x + 0.5) - offset_x, floor(offset_y) - offset_y)`,
+  and add that subpixel correction to the child body position or the sprite offset. Keep the
+  child's resting screen point on an integer so it lands on the panel's snapped grid.
+
+Full derived formula and validation notes: [strategic-map-gui.md §4](strategic-map-gui.md#4-pixel-snapping-and-map-mode-control-alignment).

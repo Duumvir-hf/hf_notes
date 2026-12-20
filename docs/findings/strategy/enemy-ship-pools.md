@@ -155,7 +155,7 @@ at `+0xf9`, `m_location` at `+0xb0`, `m_ship_first` at `+0xd0`).
    units apart in Y and rolls `m_ship_first` with `RandInt(1, 11)`:
    `Intrepid Mk2, Jaguar Mk2, Paladin Mk2, Gladiator, Gepard, Gepard Mk2,
    Archangel, Wasp, Longbow, Kormoran, Negev`.
-   *(At profile init `saveEventsToProfile?` `0x1402a6926` / `0x1402a6ead`,
+   *(At profile init `Profile_ResetForNewGame` `0x1402a6926` / `0x1402a6ead`,
    `HARISHID` gets `Gladiator` and `GOVERNOR` gets `Varyag`; all others default
    to `Paladin Mk2` before the prologue loop assigns city Tarkhans.)*
 2. **Endgame Khiva Tarkhan Flagships (`endgameTarkhanShipNames?` `0x140238e70`):**

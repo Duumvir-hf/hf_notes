@@ -12,6 +12,7 @@
 - [Player and NPC worldviews (character traits)](worldview-traits.md)
 - [Mercenary, Tarkhan, and reinforcement ships](mercenary-ships.md)
 - [Strategic missile target assignment](strategic-missile-target-assignment.md)
+- [CCU strategic shelling, map shake, scaling and tactical HUD](ccu-strategic-shelling.md) — native hook sites, shake globals, Combat arena bounds, FCR guide and ship switching
 - [End game](end-game.md)
 - [Cut "ill-conditioned bombs" event](ill-conditioned-bombs.md)
 

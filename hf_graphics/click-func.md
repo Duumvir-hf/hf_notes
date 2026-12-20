@@ -13,7 +13,7 @@ The function that decides what an accepted GUI click does. It is huge, and it is
 
 [game] in Ghidra, read-only. Same shape, same caller name and same string, so `FUN_14012f120` is the 1.163 version of `ClickFunc` [code, strong; matched by shape, not a byte-for-byte diff]. The 1.163 function is now named `GUI_ClickFunc` in the database; it was `!ClickFunc` before the 2026-12-09 rename (see [click-func-analysis.md](click-func-analysis.md)).
 
-Size [observed, v1.163, read-only Ghidra script]: decompiling `FUN_14012f120` gives **8,589 lines** of C, **538,685 characters**, from a function body of 62,272 addresses. The user had heard "10,000+ lines"; Ghidra's line count depends on decompiler width settings, so this is the same order of magnitude. The decompiler needed its payload limit raised (default fails with "Response buffer size exceeded"); it took about 45 s with max payload 1000 MB.
+Size [observed, v1.163, read-only Ghidra script]: decompiling `GUI_ClickFunc` gives **8,589 lines** of C, **538,685 characters**, from a function body of 62,272 addresses. The user had heard "10,000+ lines"; Ghidra's line count depends on decompiler width settings, so this is the same order of magnitude. The decompiler needed its payload limit raised (default fails with "Response buffer size exceeded"); it took about 45 s with max payload 1000 MB.
 
 Source file [game]: the string xref shows Gui.cpp's `__FILE__` string (`0x140363628`) is referenced from `FUN_14012f120` (`0x14012f120`), so GUI_ClickFunc lives in Gui.cpp. See [source-file-names.md](../docs/findings/engine/source-file-names.md).
 
@@ -40,17 +40,17 @@ Most-called callees (names in `?` are Ghidra database names, a [guess] about mea
 | Address | Name | Calls |
 |---|---|---|
 | `0x140004a70` | stringCompLengthAndContent | 256 (the element-name comparison: about 256 name tests) |
-| `0x140006d70` | FUN_140006d70 | 185 |
+| `0x140006d70` | String_Tidy | 185 |
 | `0x140292a90` | Get_Profile? | 103 |
 | `0x140015390` | copyIntoEscadraName? | 103 |
 | `0x1401a9170` | FindGuiElement | 89 |
 | `0x1400530e0` | diffArrayDivBy24 | 73 |
 | `0x1402e30e0` | playSFXSound | 60 (the sound hook of the probe) |
-| `0x140049e00` | FUN_140049e00 | 52 |
+| `0x140049e00` | HasAllFlags | 52 |
 | `0x14033659a` | memcmp | 42 |
 | `0x140023940` | escadraStringToStr? | 40 |
 | `0x1400188e0` | multElementsBy24 | 39 |
-| `0x14012a4b0` | FUN_14012a4b0 | 37 |
+| `0x14012a4b0` | VectorLink_CopyConstruct | 37 |
 | `0x140194de0` | SetLink | 33 |
 
 Interpretation [code, from the numbers above]: this is one huge chain of independent `if (name == "...")` style tests plus deeply nested logic, not a switch and not a table; it reaches its single return through gotos. A click walks the tests until its element name matches; the cost is negligible. The Ghidra names (Get_Profile?, copyIntoEscadraName?, diffArrayDivBy24, multElementsBy24) are guesses [guess], but they suggest the handler does fleet/profile work directly (shop, fleet naming, etc.), i.e. it contains game logic, not only UI dispatch. (Giant if-chain functions like this are common in other games too.)
@@ -61,9 +61,9 @@ Interpretation [code, from the numbers above]: this is one huge chain of indepen
 ## Element-name catalog
 The GUI element names that `GUI_ClickFunc` compares a clicked element against: 252 unique names from 256 compare calls, in [clickfunc-elements.tsv](../docs/data/rendering/clickfunc-elements.tsv) (columns: group by name prefix, address of the first test, name, number of `CLICK` lines that carried it, mod idea). It is a **lower bound**, not the full list of clickable elements.
 
-**Method [code]:** a read-only Ghidra script collected every call to `stringCompLengthAndContent` (`0x140004a70`) in `FUN_14012f120` and took the string literal found within 10 instructions before the call as the compared name. A literal is paired with the nearest preceding string reference, so a few pairings could be wrong; not hand-verified per entry [guess about accuracy]. Groups are by prefix, not by verified screen [guess]. Names tested twice or more carry `(xN)` in the table (`ED_SHPWRK_EXIT` x3, `KEY_SPACE` x2, `KEY_ESC` x2). One test at `0x140135d75` had no readable string nearby and is listed as `<none>`.
+**Method [code]:** a read-only Ghidra script collected every call to `stringCompLengthAndContent` (`0x140004a70`) in `GUI_ClickFunc` and took the string literal found within 10 instructions before the call as the compared name. A literal is paired with the nearest preceding string reference, so a few pairings could be wrong; not hand-verified per entry [guess about accuracy]. Groups are by prefix, not by verified screen [guess]. Names tested twice or more carry `(xN)` in the table (`ED_SHPWRK_EXIT` x3, `KEY_SPACE` x2, `KEY_ESC` x2). One test at `0x140135d75` had no readable string nearby and is listed as `<none>`.
 
-**Numbers [game]:** 43 of the 252 names appear in the CLICK logs of the 4 probe runs (the probe run logs) plus the current `probe.log`; 209 were never seen. The function also calls `FindGuiElement` x89, `memcmp` x42 and `FUN_140006d70` x185, so other elements are matched by other means (prefix compares or similar) [guess].
+**Numbers [game]:** 43 of the 252 names appear in the CLICK logs of the 4 probe runs (the probe run logs) plus the current `probe.log`; 209 were never seen. The function also calls `FindGuiElement` x89, `memcmp` x42 and `String_Tidy` x185, so other elements are matched by other means (prefix compares or similar) [guess].
 
 `EDC_TEST_LANDING` is listed under City / landing and `LOADGAME_SLOT` under Quit/save/load because of the prefix rules; both sit near the editor part of the function by address.
 
@@ -93,7 +93,7 @@ Names relevant to mod ideas (buy/refuse, supplies, landing, map, test buttons):
 These are handled by something other than a plain `stringCompLengthAndContent` against a literal (prefix test, `FindGuiElement` lookup, `memcmp`, or a pointer compare) [guess]. Several look like containers, sliders or lists (`*_SLIDER`, `*_SLOT`, `ED_OBJ_*`, `*_PANEL`), which fits a different matching path.
 
 ## Decompiled branches (v1.163)
-Four branches of `FUN_14012f120`: BUY_BUY, FUEL_BUY_SLIDER and the MAPMODE_MISSION fuel presets. Code blocks are cleaned by hand from the Ghidra decompilation [observed, read-only]; decompiled line numbers are for the default decompiler setting.
+Four branches of `GUI_ClickFunc`: BUY_BUY, FUEL_BUY_SLIDER and the MAPMODE_MISSION fuel presets. Code blocks are cleaned by hand from the Ghidra decompilation [observed, read-only]; decompiled line numbers are for the default decompiler setting.
 
 ### BUY_BUY (compare at `0x140138564`, decompiled lines 4119-4174)
 ```c
@@ -103,7 +103,7 @@ if (stringCompLengthAndContent(name, "BUY_BUY")) {
     CopyEscadraName(buf, panel + 0xc10);
     ammo   = filterAmmos(escadraStringToStr?(buf));
     wanted = (int) slider->vtable[+0x2f8]();
-    owned  = FUN_14028c460(Get_Profile?(), escadraStringToStr?(buf));
+    owned  = Profile_GetItemCount(Get_Profile?(), escadraStringToStr?(buf));
     delta  = wanted - owned;
     if (delta == 0) {
         sound = "switch_press"; volume = 0x42a00000;   // 80.0f
@@ -112,7 +112,7 @@ if (stringCompLengthAndContent(name, "BUY_BUY")) {
         if (delta < 1) <profile remove>(profile, name, abs(delta));  // Ghidra: ...free
         else           loadAmmoForLocation?();
         price = *(int *)(ammo + 0x170);
-        FUN_1400ba3a0(Get_Profile?(), price * delta, 0);   // gold change
+        Profile_SubtractCash(Get_Profile?(), price * delta, 0);   // gold change
         sound = "sold_01"; volume = 0x41c80000;        // 25.0f
     }
     playSFXSound(0xb, sound, GlobalNode?, volume);
@@ -132,7 +132,7 @@ if (stringCompLengthAndContent(name, "FUEL_BUY_SLIDER")) {
     // tutorial path
     if (DAT_143a11880 == value && profile.cash(+0x2a8) == 0) {
         CreateTriggerBlank(&profile + 0x3f0);      // trigger "TUTORIAL_FUNDS"
-        validateNpc?(profile, "PETR");
+        Profile_HasJoinedNpc(profile, "PETR");
         formDialogStrings?(... "TUTORIAL_FUNDS_1" ...);   // dialog
     }
     if (*(float *)(CURRENT_LOCATION + 0x274) == value) goto end;
@@ -151,7 +151,7 @@ if (stringCompLengthAndContent(name, "MAPMODE_MISSION_FULLTANK")) {
         el->vtable[+0x2f0]();
         CopyString(el + 0x195 * 8, &DAT_140364d08);
     }
-    addShipsToSilentStrikeGRP?();
+    SilentStrike_UpdateMissionPanel();
 LAB_14013476f:
     **(param_2[0x118]) + 0x114 = 0;
     if (param_2[0x17b])

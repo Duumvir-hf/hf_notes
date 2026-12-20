@@ -39,7 +39,7 @@ y += VIEW_CENTER_Y
 
 `zoom_divisor` is `1.3` when `MAP_ZOOM_MODE == 1`, otherwise `1.0`.
 
-`Gfx_WorldToScreenShaken` (`0x140216bb0`) returns an **offset** for a point that callers
+`Gfx_ScreenShakeOffset` (`0x140216bb0`) returns an **offset** for a point that callers
 have already projected (the parameter is named `worldPoint` in the current signature, but
 marker callers pass a screen point):
 
@@ -78,7 +78,7 @@ stage-`0x3c` GUI element named `MAP_ESCADRA`, positioned from the same intel anc
 (`Escadra_UpdateMapMarkers` `0x14011a320` adds a horizontal contact-stacking offset). At
 `MAP_ZOOM_MODE == 1`, `VideoTask_RenderMapScene` (`0x14030d364`–`0x14030d403`) sets the
 body `z` to `1.3`, reprojects it with `Body_ProjectPointToScreen`, adds
-`Gfx_WorldToScreenShaken` using `Object_GetLinkedFactorOrDefault(escadra)` (`0x1400f51c0`,
+`Gfx_ScreenShakeOffset` using `Object_GetLinkedFactorOrDefault(escadra)` (`0x1400f51c0`,
 which calls the first map body's vtable `+0x1d0` or returns `1.0`), and stores the shifted
 screen point at `body+0x95c/+0x960`. `Map_DrawMarkerAndLabels` adds the same offset to its
 projected marker screen point `local_res10` before drawing labels and the marker tether.
@@ -102,7 +102,7 @@ formerly `MapShipBody_ClearOwnerList`) empties the list on the ground.
 In high zoom, `Map_RenderSkyLayers` (`0x1402fbdb0`) calls `Hud_MarkerRenderLayerTimeFade`
 (`0x1402fc890`) for layers 1–4. Within the marker path it obtains
 `cameraDistance = MapShipBody_GetAdjustedDepth` (vtable `+0x1d0`), projects with `z=1.3` and
-divisor `1.0`, adds `Gfx_WorldToScreenShaken`, and for a `MapShipBody` with
+divisor `1.0`, adds `Gfx_ScreenShakeOffset`, and for a `MapShipBody` with
 `logic == 0x5208` (21000) caches the final shifted screen point at
 `MapShipBody+0xa40/+0xa44` (`MapShipBody.marker_screen_pos`) at `0x1402fcbd6`/`0x1402fcbde`.
 `MapShipBody.marker_screen_pos` is therefore a cached high-zoom **per-ship marker screen
@@ -117,7 +117,7 @@ position**, not a sensor-contact aim point and not the logical fleet anchor.
 * otherwise: copies `param_4`, the projected marker screen point from
   `Map_DrawMarkerAndLabels` (which has no parallax offset outside high zoom).
 
-Neither branch includes `Gfx_WorldToScreenShaken`. The white radar/FCR circle
+Neither branch includes `Gfx_ScreenShakeOffset`. The white radar/FCR circle
 (`0x14010b410`, `0x55ffffff`) and player cyan range circle (`0x14010c140`, `0xff00e4ff`) are
 centred on this `local_1f0`. The radius is computed in **screen pixels** from the projected
 world test point `anchor + (range, 0)` using the same zoom divisor, and the circle is drawn
@@ -156,7 +156,7 @@ The map has **two** full-screen `ShaderMapPostProcessing` warps before layers `0
 Order in `VideoTask_RenderMapScene` (`0x14030a6b0`):
 
 1. `Hud_DrawZoomViewOverlay` (`0x14030cd58`) binds targets `0x14800ee78` / `0x14800eed8`
-   with `ShaderDefault`; `handlePauseUnpause` (`0x140315add`) draws the native range circles,
+   with `ShaderDefault`; `Hud_DrawPauseOverlay` (`0x140315add`) draws the native range circles,
    labels and map markers into `0x14800ee78`; flush at `0x140315aeb`.
 2. Stage loop starts at `0x14030cea6` (`EDI = 0x3c`).
    - Stage `0x3c` draws the white `MAP_ESCADRA` marker into `0x14800ee78`.
@@ -225,5 +225,5 @@ pre-warp map geometry is `0x14030d620` before its original flush. Both `0x14030d
 | `0x140083b50` | `checkD3DEngineStatus?` | `D3DEngine_FlushAndRestoreDefaultShader` |
 
 `MapShipBody` offset `+0xa40` (2624) was named `marker_screen_pos` with type `Vec2`.
-Plates were updated for these functions plus `Player_GetAimPoint`, `Gfx_WorldToScreenShaken`,
+Plates were updated for these functions plus `Player_GetAimPoint`, `Gfx_ScreenShakeOffset`,
 `Hud_MarkerRenderLayerTimeFade` and `Map_DrawMarkerAndLabels`. The program was saved.

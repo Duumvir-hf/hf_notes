@@ -15,7 +15,7 @@ Every sprite (the game's modified `hgeSprite`, see [images and sprites](images-a
 
 | bits | meaning |
 |---|---|
-| `& 1` | Textured pixel-shader technique: set selects the `ps_add` family; clear selects the `ps_modulate` family (`ShaderDefault_SetFlag118`, `0x14008d290`). |
+| `& 1` | Textured pixel-shader technique: set selects the `ps_add` family; clear selects the `ps_modulate` family (`ShaderDefault_SetAdditiveBlend`, `0x14008d290`). |
 | `& 2` | **Normal-path `DestBlend`: clear = `ONE` (additive), set = `INV_SRC_ALPHA` (ordinary alpha blending).** |
 | `& 0x10` | Overlay handling. If set and clear in the cached flags at `engine+0x78`, the function saves the current descriptor and applies the special one (`SrcBlend 10 INV_DEST_COLOR`, `DestBlend 2 ONE`, `Op 1 ADD`). Otherwise it restores any saved descriptor before applying the normal-path rule. |
 

@@ -4,6 +4,8 @@
 
 Start with the [weapons index](weapons-index.md): it links routines, corrections and open questions.
 
+CCU strategic shelling, native map shake, Combat level scaling and tactical HUD addresses: [CCU shelling and HUD](../strategy/ccu-strategic-shelling.md).
+
 ## Guns and ammunition
 
 - [Firing and shells](firing-and-shells.md)

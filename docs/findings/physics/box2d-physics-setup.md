@@ -5,7 +5,7 @@
 
 ## 0. The engine
 Box2D 2.3-era (RTTI b2PolygonShape, b2ContactListener/b2CListener, b2ContactFilter(b2CFilter), b2DestructionListener(b2DListener); joint defs incl. wheel/rope). World object `SuperBig` (0x143a119f0), created in PrepareMainLoop 0x1401ada0d..: `b2World(gravity)` with `New(0x19380)`, constructor `SuperBigConstructor` 0x14031a610. Three small listener objects are installed: b2CListener vtable 0x140369270 (BeginContact/EndContact empty; PreSolve 0x140284730; PostSolve 0x140284340), b2CFilter vtable 0x1403692a0 (ShouldCollide 0x1402858c0), b2DListener vtable 0x1403692b8. World flags word 0x1000101 = warm starting on, continuous physics on, sub-stepping off; allowSleep = true [V].
-Stepped once per frame in SomethingPhysicTask: `Step(SuperBig, 1.0/coreFrameRateFlt_, 10)` (wrapper 0x1402f0ca0).
+Stepped once per frame in PhysicTask_RunFrame: `Step(SuperBig, 1.0/coreFrameRateFlt_, 10)` (wrapper 0x1402f0ca0).
 
 ## 1. Gravity [V]
 gravity = (0, 0.05 x 9.82) in Box2D units (9.82 = float 0x411D1EB8 at 0x14035480c; 0.05 = float at 0x1403c0e10), +y is down, so **9.82 in game units**. Every body has gravityScale 1.0. Game units = Box2D value / 0.05 for lengths (20 game units per Box2D metre).
@@ -27,14 +27,14 @@ gravity = (0, 0.05 x 9.82) in Box2D units (9.82 = float 0x411D1EB8 at 0x14035480
 ## 4. Mass and inertia [V + file]
 * Box2D computes mass from the fixture: m_b2 = density x polygon area (Box2D units). With the scale factors this equals, in game units, **mass = min(width, height) x m_density x polygon_area** (0.05 x 0.05^2 = 0.05^3 and the game divides by 0.05^3). So the shape is treated as a plate of thickness min(w,h).
 * **Check on the data:** MDL_ENGINE_01 in parts.seria: mesh vertices (7.00642,-7.10641) (7.00641,5.60644) (4.88572,8.4) (-5.07143,8.4) (-7.10642,5.60644) (-7.10641,-7.10642): width 14.11283, height 15.50644, shoelace area 213.03 -> min(w,h) x density 100 x area = **300,654 vs m_mass = 300653** in the file [file]. So m_mass in the .seria is this product (precomputed by the editor); the simulator's 0.8-23 ratio disappears if the min(w,h) factor is included.
-* The game does NOT call SetMassData: inertia is Box2D's own (sum of polygon inertias of all fixtures of the Frame body, about the centre of mass, with Box2D's m_I). After each createFixture, `FUN_140054b80(owner)` copies back **Body+0x1d8 (mass) = b2Body.m_mass (+0x90) / 0.05^3** [V]. The AI's `FUN_140048440` (hull inertia about the body origin) = (m x |localCenter|^2 + I) / 0.05^5 with b2Body +0x1c/+0x20 localCenter, +0x90 mass, +0x98 I [V]: the parallel-axis term adds Box2D's centre-of-mass offset back.
+* The game does NOT call SetMassData: inertia is Box2D's own (sum of polygon inertias of all fixtures of the Frame body, about the centre of mass, with Box2D's m_I). After each createFixture, `Body_UpdateMassFromB2(owner)` copies back **Body+0x1d8 (mass) = b2Body.m_mass (+0x90) / 0.05^3** [V]. The AI's `Body_GetInertiaAboutOrigin` (hull inertia about the body origin) = (m x |localCenter|^2 + I) / 0.05^5 with b2Body +0x1c/+0x20 localCenter, +0x90 mass, +0x98 I [V]: the parallel-axis term adds Box2D's centre-of-mass offset back.
 
 ## 5. Collision filtering (b2CFilter::ShouldCollide 0x1402858c0) [V, summary; the function has ~25 rules]
 All fixtures use category 1 / mask 0xFFFF / group 0, so Box2D's own filter never blocks anything; **everything is decided in this callback** on the two game Bodies (fixture userData):
 1. no collision when `fileRead_` is false, or when `(A+0x1f0 & B+0x1f0) == 0` (a 32-bit collision-layer mask on the Body);
 2. parent/child and same-owner pieces: A is B's master (+0xb8) or vice versa, or `A+0xc0 == B+0xc0` (same group/ship id), or the ownership grandparent rule: no collision;
 3. two root ship bodies (creatures) never collide; a creature whose phase `+0x190 == 6`, or whose phase is 0 and the other is flagged (0x4000000 / 0x400), does not collide;
-4. projectiles (`+0x1c0 & 0xd == 0xd`): two projectiles collide only 50% of the time (random), a projectile never collides with logic-id 3 bodies, same-owner/side shells and missiles do not collide with their own side or launcher; planes of the same side (FUN_140220120) do not collide;
+4. projectiles (`+0x1c0 & 0xd == 0xd`): two projectiles collide only 50% of the time (random), a projectile never collides with logic-id 3 bodies, same-owner/side shells and missiles do not collide with their own side or launcher; planes of the same side (SideIdsSameOrParent) do not collide;
 5. launch grace: a body with `+0x3c0 > 0` (launch timer/logic activity) ignores bodies of certain categories while the timer is below 0.9 (nuke 0x8000000) / 0.8 (missiles, planes);
 6. both bodies of class 0x10 (`+0x1c8 == 0x10`) do not collide; same-owner explosive bodies with the 0x228 flag etc.
 Use this list as the source of truth for 'who collides with whom'; the exact flag meanings (e.g. `+0x1c0` bits) are only partly decoded.

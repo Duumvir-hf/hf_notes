@@ -155,12 +155,12 @@ vtable slot 37) and expect the engine's hover link to hold a stale node until th
 
 ## 5. Two lifecycle details that bit this feature
 
-* **`New` is `malloc`, not zeroed**, and `LoadAllGuiElementsIntoGlobal 0x140224ae0` refuses to
+* **`New` is `malloc`, not zeroed**, and `Gui_InsertElementIntoGlobalList 0x140224ae0` refuses to
   insert an element whose registration cell `+0xba8` is non-zero. A
   `0xe70` block recycled from a freed panel keeps the old element's cell, so a fresh element built
   from field writes must **zero `+0xba8` before `Gui_LoadAndInitElements 0x1401636b0`**, or it is
   silently never registered (and every later name lookup misses it).
-* `Gui_LoadAndInitElements` is only `LoadAllGuiElementsIntoGlobal` + `Body::calc_angle_cache`; the
+* `Gui_LoadAndInitElements` is only `Gui_InsertElementIntoGlobalList` + `Body::calc_angle_cache`; the
   body's bounds come from the mesh (`Body_ComputeMeshBounds` via `handleBodyMesh_ 0x14001c300`).
   A zero mesh leaves a 0x0 hit box even when the label lays out.
 

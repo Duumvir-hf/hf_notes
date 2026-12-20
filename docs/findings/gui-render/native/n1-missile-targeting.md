@@ -17,11 +17,11 @@ Status: **complete** for the questions asked. Everything below is `[code]` unles
 | address | function / data | method | result |
 |---|---|---|---|
 | `0x14027c170` | `Hud_DrawMissileRangeIndicator` (0x1228 B) | decompile + call/xref scan | the only sustained writer of `MAP_TARGET_TOOL`; draws ring, guides, reticle |
-| `0x140228e60` | `handlePauseUnpause` (0xc1b B) | decompile | calls the above at `0x14022961a` |
-| `0x140315580` | `Hud_DrawZoomViewOverlay` (0x5bc B) | decompile | calls `handlePauseUnpause` at `0x140315add` |
-| `0x140244ae0` | `Game_TogglePauseForActiveProfile` (0x16 B) | disassembly | tail-calls `handlePauseUnpause` at `0x140244af2` |
+| `0x140228e60` | `Hud_DrawPauseOverlay` (0xc1b B) | decompile | calls the above at `0x14022961a` |
+| `0x140315580` | `Hud_DrawZoomViewOverlay` (0x5bc B) | decompile | calls `Hud_DrawPauseOverlay` at `0x140315add` |
+| `0x140244ae0` | `Game_TogglePauseForActiveProfile` (0x16 B) | disassembly | tail-calls `Hud_DrawPauseOverlay` at `0x140244af2` |
 | `0x14030a6b0` | `VideoTask_RenderMapScene` | xref scan + windows | caller of the overlay at `0x14030cd58`; no read of the flag |
-| `0x14014f370` | `Gui_RenderElementPass` (0x8134 B) | windows only | second `handlePauseUnpause` call site, `0x140150f6e`, on `"MAP_CHART"` |
+| `0x14014f370` | `Gui_RenderElementPass` (0x8134 B) | windows only | second `Hud_DrawPauseOverlay` call site, `0x140150f6e`, on `"MAP_CHART"` |
 | `0x1402429f0` | `changeMissileType` (0x21e B) | decompile | leave targeting: destroys markers, clears the flag |
 | `0x140273640` | `selectMissileType` (0xd6b B) | decompile | builds the four `MAPMODE_MISSILE_SW` children of `MAPMODE_FLEET` |
 | `0x1401c4ee0` | `Map_BuildMissileMarkers` (0xc58 B) | decompile | rebuilds missile markers; sets the flag |
@@ -160,13 +160,13 @@ clicks route on it. No element visibility, no stage, no opacity, no map-renderer
 ## 4. Frame timing: when the flag is refreshed
 
 The blackboard claim is confirmed: `Hud_DrawMissileRangeIndicator` is called from
-`handlePauseUnpause` (`0x140228e60`) at `0x14022961a`. `handlePauseUnpause` itself has three
+`Hud_DrawPauseOverlay` (`0x140228e60`) at `0x14022961a`. `Hud_DrawPauseOverlay` itself has three
 entries, two of them per-frame:
 
 | path | chain | moment |
 |---|---|---|
-| map scene | `VideoTask_RenderMapScene` `0x14030cd58` -> `Hud_DrawZoomViewOverlay` `0x140315add` -> `handlePauseUnpause` `0x14022961a` | after the P1 body/sprite loop (`0x14030b9c0`), **before** stage loop 1 (`0x14030d0e0`), the map post (`0x14030d9b0`), the `MAPMODE_FLEET` re-draw (`0x14030d9b5`), M11 (`0x14030dae4`) and the shade (`0x14030db31`) |
-| element pass | `Gui_RenderElementPass` `0x140150f6e` -> `Game_TogglePauseForActiveProfile` `0x140244af2` -> `handlePauseUnpause` | while the element named `MAP_CHART` is drawn (length 9, `memcmp` at `0x140150f65`) |
+| map scene | `VideoTask_RenderMapScene` `0x14030cd58` -> `Hud_DrawZoomViewOverlay` `0x140315add` -> `Hud_DrawPauseOverlay` `0x14022961a` | after the P1 body/sprite loop (`0x14030b9c0`), **before** stage loop 1 (`0x14030d0e0`), the map post (`0x14030d9b0`), the `MAPMODE_FLEET` re-draw (`0x14030d9b5`), M11 (`0x14030dae4`) and the shade (`0x14030db31`) |
+| element pass | `Gui_RenderElementPass` `0x140150f6e` -> `Game_TogglePauseForActiveProfile` `0x140244af2` -> `Hud_DrawPauseOverlay` | while the element named `MAP_CHART` is drawn (length 9, `memcmp` at `0x140150f65`) |
 | pause button | `Game_TogglePauseForActiveProfile` from `Gui_RenderElementPass` / input | user action |
 
 Two consequences:
@@ -201,7 +201,7 @@ is `[0x147fc6fd0, 0x147fc6fda, 0x143a11902]`.
 | `MAPMODE_MISSILE_TYPE_SELECT` | built in `GUI_initializeFleetMapGui` `0x1401e483a`; sprites `radio_switch_01` and `radio_switch_01_sh` (`Body_AddSprite` `0x14001be50` at `0x1401e4867` / `0x1401e48a6`) | the knob between the switches and the type label |
 | `MAPMODE_MISSILE_TYPE` | same builder, `0x1401e4965` | text label of the selected warhead |
 | `MAPMODE_MISSILE_FIRE` | `Link` `0x143a13e60`, node `0x143a13e68` | the fire button; enabled and coloured by the range draw |
-| `MAP_CHART` | 10000x25000 map sheet | its element draw is the hook that calls `handlePauseUnpause` |
+| `MAP_CHART` | 10000x25000 map sheet | its element draw is the hook that calls `Hud_DrawPauseOverlay` |
 | `MAPMODE_IRST`, `MAPMODE_INSTRUMENTS` | left/second panels | untouched by the targeting code |
 
 ### 5.2 Fields that change, and who writes them
@@ -270,7 +270,7 @@ CCU seam still fires during targeting — it draws a hidden overlay, not a missi
 |---|---|---|---|
 | `CAMPAIGN_MAP` | `0x147fc6fd0` | campaign map scene live; read by `VideoTask_RenderMapScene` `0x14030cee9` and ~80 other sites | 1 |
 | `MAP_DIALOGUE` | `0x147fc6fd2` | a native dialogue scene is running over the map; set at `0x1402b3b42` and cleared at `0x1402b3fab` inside `Screen_UpdateLevelSeria` (oversized, windows only); it also lets `Hud_DrawZoomViewOverlay` keep drawing the map HUD under the dialogue | 0 |
-| `MAP_DETACH` | `0x147fc6fd6` | the detach-ships tool mode; written at `0x14027bf2e` and cleared by `Escadra_DetachShips` `0x140201d61`; read by `handlePauseUnpause` `0x14022960c` (draws the target-distance label) and by the same six `GUI_ClickFunc` blocks, ahead of targeting | 0 |
+| `MAP_DETACH` | `0x147fc6fd6` | the detach-ships tool mode; written at `0x14027bf2e` and cleared by `Escadra_DetachShips` `0x140201d61`; read by `Hud_DrawPauseOverlay` `0x14022960c` (draws the target-distance label) and by the same six `GUI_ClickFunc` blocks, ahead of targeting | 0 |
 | `MAP_TARGET_TOOL` | `0x147fc6fd7` | missile-aiming latch; a switch is armed | **1** |
 | `ACTIVE_DIALOG` | `0x143a13e08` | the element **being dragged**: set by `Gui_SetActiveElement` from `GuiElement_HandleMouseButton` (`0x14012d3b7`) only for elements with `+0xca2` set, cleared on release by `Gui_ClearActiveElement` `0x14024c660`. It is not written by any dialogue builder. | 0 (no drag) |
 | `SCENE_FLAGS[0]` | `0x147fc6fd0` | = `CAMPAIGN_MAP` | 1 |
@@ -358,7 +358,7 @@ Confirmed:
 * `MAP_TARGET_TOOL` is written only by the six sites in §3, and read only by `GUI_ClickFunc`
   (six target-click blocks) and `combatEvents`.
 * The sustaining writer is `Hud_DrawMissileRangeIndicator` (`0x14027c476` / `0x14027c5b7`),
-  reached from `handlePauseUnpause` (`0x14022961a`) via `Hud_DrawZoomViewOverlay`
+  reached from `Hud_DrawPauseOverlay` (`0x14022961a`) via `Hud_DrawZoomViewOverlay`
   (`0x140315add`), itself called at `0x14030cd58` before the stage loops and M11; and again
   from `Gui_RenderElementPass` (`0x140150f6e`) while `MAP_CHART` is drawn.
 * The state it represents is "one or more `MAPMODE_MISSILE_SW` (children of `MAPMODE_FLEET`)
@@ -378,7 +378,7 @@ Uncertain / not read:
   `MAP_RADIOGRAMM`.
 * The semantic names of `+0xe08`, `+0xe40`, `+0xe50` beyond the decompiler's
   `alarm`/`alarmColor`/alarm timing; no struct definition was verified field by field.
-* Whether both `handlePauseUnpause` call sites run on every frame (the `MAP_CHART` one is
+* Whether both `Hud_DrawPauseOverlay` call sites run on every frame (the `MAP_CHART` one is
   inside the oversized `Gui_RenderElementPass`; only its call window was read).
 * The full body of `VideoTask_RenderMapScene`, `GUI_initializeFleetMapGui`, `Gui_RenderElementPass`
   and `Screen_UpdateLevelSeria` was not decompiled; every claim above comes from call/xref
@@ -389,7 +389,7 @@ Uncertain / not read:
 
 | address | current | suggested | evidence |
 |---|---|---|---|
-| `0x140228e60` | `handlePauseUnpause` | `Map_DrawOverlayAndPauseText` | it is called every map frame and draws markers, labels, radar arcs and the missile ring; pause text is one branch of it |
+| `0x140228e60` | `Hud_DrawPauseOverlay` | `Map_DrawOverlayAndPauseText` | it is called every map frame and draws markers, labels, radar arcs and the missile ring; pause text is one branch of it |
 | `0x1402429f0` | `changeMissileType` | `MissileTargeting_Cancel` | destroys `MISSILE_MARK*`, zeroes `MISSILE_TARGET`, restores the cursor tooltip and clears the flag |
 | `0x147fc6fd7` | `DAT_...` / CCU `MAP_TARGET_TOOL` | `MAP_MISSILE_AIMING` | it is "a warhead is armed", not a generic target tool |
 | `0x143a13e08` | `ACTIVE_DIALOG` in CCU | `DRAGGED_ELEMENT` | set only by `Gui_SetActiveElement` from the drag handler, cleared on release |
@@ -399,7 +399,7 @@ None of these were applied.
 
 ## 11. Remaining questions
 
-* Does the `MAP_CHART` `handlePauseUnpause` call double-draw the ring in the same frame as the
+* Does the `MAP_CHART` `Hud_DrawPauseOverlay` call double-draw the ring in the same frame as the
   `Hud_DrawZoomViewOverlay` call? Both run before M11, so it does not affect CCU's gate, but
   the z-order of the two draws is unread.
 * Is `MAP_DETACH` visually different from targeting in the mission panel (i.e. does the game

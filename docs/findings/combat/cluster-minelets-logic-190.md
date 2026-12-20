@@ -203,7 +203,7 @@ The same function calls the damage slot as `(victim, damage, p3 = 0, p4 = 1, p5 
 
 ### 5.4 The directly hit plate does not shield the internals
 
-`Body_Explode` iterates the body array, skipping the exploding body (`R14`) and the directly hit body (`R15`, `CMP RBX,R15` at `0x14002a141`; for a frame child `CMP RDI,R15` at `0x14002a1d2`). The directly hit body gets its own area call and is **not** in the candidate list, so it never reaches the shadow update `FUN_14002d610` (`0x14002a995`, only in the armour branch). Only armour parts cast shadows; non-armour parts take full damage and do not block each other. Therefore a fragment that hits an outer armour plate damages the plate for `/5` and still delivers the full area damage to the engine and internals behind it.
+`Body_Explode` iterates the body array, skipping the exploding body (`R14`) and the directly hit body (`R15`, `CMP RBX,R15` at `0x14002a141`; for a frame child `CMP RDI,R15` at `0x14002a1d2`). The directly hit body gets its own area call and is **not** in the candidate list, so it never reaches the shadow update `Array_SubtractClampZero` (`0x14002a995`, only in the armour branch). Only armour parts cast shadows; non-armour parts take full damage and do not block each other. Therefore a fragment that hits an outer armour plate damages the plate for `/5` and still delivers the full area damage to the engine and internals behind it.
 
 ### 5.5 Numbers
 
@@ -243,7 +243,7 @@ A real minelet is contact-armed (`collisionSensor = mass`), so one that physical
 ## 6. Corrections to earlier notes
 
 - `weapons-index.md` section 5.6 said the logic-190 scan looks for the "nearest active body that has stats flag `0x100` and is not on the owner's side (`+0x1804` list test)". Wrong on both counts: `+0x1804/+0x1808` is the owner creature's **engine-force vector** (the thrust test), not a side list; and the loop takes the **first** qualifying body, not the nearest. Fixed in that section, with a link here.
-- `cluster-bomblet-ttl.md` covered logic 190 as the rocket-burst bomblet (`FUN_14001c890`) but not the cluster-missile path (fuze type 2 -> `Part_GetCluster` -> 13 x 75). This note adds it.
+- `cluster-bomblet-ttl.md` covered logic 190 as the rocket-burst bomblet (`Cluster_SpawnRocketBomblets`) but not the cluster-missile path (fuze type 2 -> `Part_GetCluster` -> 13 x 75). This note adds it.
 
 ## 7. Open
 

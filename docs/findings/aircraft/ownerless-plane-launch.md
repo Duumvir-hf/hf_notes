@@ -382,7 +382,7 @@ rule converts those to 5 as well, so that needs either a fake owner or a patched
 |---|---|---|---|
 | `g_pLevelListHead` (parked **enemy**) | `0x1403c6320` | `ParkOutOfBounds` (side < 0) | `AircraftFormation_Update`, `Aircraft_ResetGroupMaps`, `DtorGlobal_LevelListHead` |
 | `g_aircraftFormationMapArray` (parked, 4 sides) | `0x1403c6380..0x1403c63b0` | `ParkOutOfBounds` | same |
-| `g_pEnemyAircraftMap` (live enemy) | `0x1403c6330` | `AircraftFormation_Update` | `Aircraft_CollectActiveCraft` (`0x14000a360`, mode-0 targeting), `Creature_CollectByArrayPos` (`0x14000a8f1`), `Aircraft_ResetGroupMaps` |
+| `g_pEnemyAircraftMap` (live enemy) | `0x1403c6330` | `AircraftFormation_Update` | `Aircraft_CollectActiveCraft` (`0x14000a360`, mode-0 targeting), `AircraftLogic_CollectCreaturesBySide` (`0x14000a8f1`), `Aircraft_ResetGroupMaps` |
 | `g_aircraftCraftMapArray` (live, 4 sides) | `0x1403c6340..0x1403c6370` | `AircraftFormation_Update` | same |
 
 `AircraftFormation_Update` (`0x140009250`, every frame):
@@ -424,7 +424,7 @@ The candidate is then chosen by `part+0x259` (`isRightDirection`): `!= 0` → th
 
 | field | writer | address | value |
 |---|---|---|---|
-| `+0x24c` (float) | `bodySecondaryInit` | `0x140027786` | from the part definition |
+| `+0x24c` (float) | `Body_DeserializeHeaderProperty` | `0x140027786` | from the part definition |
 | | `Creature_InitBaseFields` | `0x140072efa` | 0 (8 bytes: `+0x24c` and `+0x250`) |
 | | `Body_DeepCopyFields` | `0x14001853e` | copy |
 | | `SerializeHeader` | `0x140050e53` | (de)serialised |
@@ -432,7 +432,7 @@ The candidate is then chosen by `part+0x259` (`isRightDirection`): `!= 0` → th
 | | `Squadron_UpdateFuelAndAmmo`, `AircraftGroup_MergeInto`, `CreateMapAircraftGroup`, `ReconcileMapAircraftGroupOwners`, `UpdateMapAircraftGroup` | strategic map only | |
 | | `AiShipTick` `0x140064d47`, `AiShip_SteerController` `0x14006ce67` | **false positives** — a different 4×`0x78` state array at `creature+0xd8c` | |
 | `+0x890` (byte) | `Body_InitDefaultFields` | `0x140049b9b` | 0 |
-| | `bodySecondaryInit` | `0x140027874`, `0x140027881` | from the part definition |
+| | `Body_DeserializeHeaderProperty` | `0x140027874`, `0x140027881` | from the part definition |
 | | `Body_DeepCopyFields` | `0x1400184d3` | copy |
 | | **`Creature_CalculateStats`** | `0x140080915` | **0** for logic-500 parts when `*(u8*)0x1403ef368 != 0` |
 | | **`Creature_CalculateStats`** | `0x140080a07` | **1** for logic-500 parts when the part passed the budget test and (`0x1403ef368 != 0` or the `bTestingEditorCraft` flag) |
@@ -441,8 +441,8 @@ The candidate is then chosen by `part+0x259` (`isRightDirection`): `!= 0` → th
 | | `Creature_CalculateStats` loop 1 | `0x1400808fa` | `EBX` (0) for **every** part |
 | | `Creature_CalculateStats` loop 2 | `0x1400809db` | **1.0** when `part+0x820 != 0`, `stats+0xf0 == R15D` and the budget `XMM7 >= stats+0xec` (then `XMM7 -= stats+0xec`) |
 | `+0x80c` (float) | `Body_InitDefaultFields`, `Creature_ResetChildAlpha`, `Creature_ResetLaunchItemField80c`, `Creature_EnablePartsWithPower/Weapons/Sensors`, `Creature_SetSensorPartsEnabled` | `0x1400499b9`, `0x14006bb9c`, `0x14006bbfc`, `0x14006d91c`, `0x14006e107`, `0x1400816ea`, `0x1400738ec`, `0x140079766` | 1.0 |
-| `+0x888` (int) | `Body_InitDefaultFields`, `bodySecondaryInit`, `Body_DeepCopyFields`, `BodyList_RemoveBodyEntry` (`0x1400780f9`), `Shipworks_ReturnPendingPurchases` (`0x14007a718`), `Squadron_UpdateFuelAndAmmo` (`0x14011afe2`), `Editor_CollectPartsToPlayerEscadra` (`0x1400c2123`) | | |
-| `+0x48` (state) | `Body_Kill` (Body vtable `+0x48` = `0x140049ea0`), `KillAndQueueDead` (`0x1402805e0`, vtable `+0x40`), `Node::add` (sets 2), `Body_InitDefaultFields`/Node ctor (2) | | |
+| `+0x888` (int) | `Body_InitDefaultFields`, `Body_DeserializeHeaderProperty`, `Body_DeepCopyFields`, `BodyList_RemoveBodyEntry` (`0x1400780f9`), `Shipworks_ReturnPendingPurchases` (`0x14007a718`), `Squadron_UpdateFuelAndAmmo` (`0x14011afe2`), `Editor_CollectPartsToPlayerEscadra` (`0x1400c2123`) | | |
+| `+0x48` (state) | `Thunk_BodyKill` (Body vtable `+0x48` = `0x140049ea0`), `KillAndQueueDead` (`0x1402805e0`, vtable `+0x40`), `Node::add` (sets 2), `Body_InitDefaultFields`/Node ctor (2) | | |
 
 **`+0x820` is a per-creature budget/supply flag.** It is only set to 1.0 by
 `Creature_CalculateStats`, which walks the creature's own part vector

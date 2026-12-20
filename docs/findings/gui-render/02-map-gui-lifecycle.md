@@ -26,8 +26,8 @@ Status: **complete for the lifecycle core**; the per-element property pass
 | `0x1401bc600` | `Gui_ResetButtonDefaults` | decompile | resets 4 global toggle buttons and 3 globals |
 | `0x14012db80` | `Gui_SetupPropsSecondaryMapModes` | decompile | 16-byte thunk to the 35 KB pass |
 | `0x140146840` | `setupPropsSecondaryMapModes` | disassembly windows + function-scoped instruction scans | Gui vtable `+0x348`, per-element per-frame property refresh |
-| `0x14015f6f0` | `MapModeProps_HalveFloat8f8` | decompile | one-shot `opacity *= 0.5`, latch `+0xc7c` |
-| `0x14016c2a0` | `MapModeProps_RestoreFloat8f8` | decompile | one-shot `opacity += opacity`, latch `+0xc7c` |
+| `0x14015f6f0` | `Gui_HalveOpacityOnce` | decompile | one-shot `opacity *= 0.5`, latch `+0xc7c` |
+| `0x14016c2a0` | `Gui_RestoreOpacityOnce` | decompile | one-shot `opacity += opacity`, latch `+0xc7c` |
 | `0x14012d210` | `Gui_ActivateElement` | decompile | sets `+0xc7d=1`, recurses to flagged children |
 | `0x14012ece0` | `Gui_DeactivateElement` | decompile | sets `+0xc7d=0`, same recursion |
 | `0x14012db60` | `Gui_IsElementActive` | decompile | `vtable+0x78` = `state >= 2` |
@@ -41,13 +41,13 @@ Status: **complete for the lifecycle core**; the per-element property pass
 | `0x14015de50` | `GuiMapMap_RegisterHudMarkers` | decompile | opacity gate, marker registration, child broadcast |
 | `0x1400f92b0` / `0x1400f9170` | `Escadra_Apply/ClearMapModeFields` | decompile | escadra body scale + `+0x461` map-mode flag |
 | `0x14016c6d0` | `Gui_Update` | decompile | `vtable+0xa8`; calls `+0x348` then `Part_UpdateDispatch` |
-| `0x140049ea0` | `Body_Kill` | decompile + disassembly | vtable `+0x48`; tail-calls `Node_KillSelf` |
+| `0x140049ea0` | `Thunk_BodyKill` | decompile + disassembly | vtable `+0x48`; tail-calls `Node_KillSelf` |
 | `0x1402805d0` | `Node_KillSelf` | decompile | `vtable+0x40(this, 1)` |
 | `0x1402805e0` | `KillAndQueueDead` | decompile | kills children, `state=0`, queues dead node |
 | `0x1401be250` | `CollectDeadNodes` | decompile | per-frame sweep, destructor, free |
 | `0x14027f970` | `Node::add` | decompile | attach; `state=2` |
 | `0x140281330` | `SetStatePushDeadList` | decompile | state setter; `0` queues dead |
-| `0x140224ae0` | `LoadAllGuiElementsIntoGlobal` | decompile | sorted insert into `GUI_ELEMENTS` |
+| `0x140224ae0` | `Gui_InsertElementIntoGlobalList` | decompile | sorted insert into `GUI_ELEMENTS` |
 | `0x1401636b0` | `Gui_LoadAndInitElements` | decompile + call scan | vtable `+0x30`; called from `CreateShell` |
 | `0x1401ca120` | `Gui_CreateBlackOverlay` | decompile + disassembly | full-screen `BLACK` overlay, exact field offsets |
 | `0x1402130b0` / `0x140213fc0` | `Gui_BlackoutOverlay_BeginClear/BeginOpaque` | decompile | arm the singleton `0x143a13b08` |
@@ -87,11 +87,11 @@ not the function entry.
 | `+0x958` | i32 | render frame stamp | `Body_UpdateRenderTransform` |
 | `+0xa38` | u8 | `focusable` (hit-test participation) | `Gui_CreateBlackOverlay` `0x1401ca283`; `setupPropsSecondaryMapModes` `0x14014964f`, `0x14014996c` |
 | `+0xa40` | string | identifier: data `+0xa40`, length `+0xa50`, capacity `+0xa58` | all lookups |
-| `+0xba8` | ptr | **registry node in `GUI_ELEMENTS`** | `LoadAllGuiElementsIntoGlobal`; cleared by `Gui_UnlinkAndFreeNode` |
+| `+0xba8` | ptr | **registry node in `GUI_ELEMENTS`** | `Gui_InsertElementIntoGlobalList`; cleared by `Gui_UnlinkAndFreeNode` |
 | `+0xbd8` | ptr | secondary sprite used by `Gui_ApplyMissionShipMapMode` | `0x1401bc567` |
 | `+0xc7c` | u8 | "opacity already halved" latch for `MapModeProps_*Float8f8` | `0x14015f6f0`, `0x14016c2a0` |
 | `+0xc7d` | u8 | **panel switched on** (toggle state), not the draw state | `Gui_ActivateElement`/`DeactivateElement`, `Gui_ApplyMissionShipMapMode` |
-| `+0xa50` | u64 | identifier length; `LoadAllGuiElementsIntoGlobal` refuses length 0 at `0x140224b15` | `0x140224b15` |
+| `+0xa50` | u64 | identifier length; `Gui_InsertElementIntoGlobalList` refuses length 0 at `0x140224b15` | `0x140224b15` |
 
 ### `+0x48` lifecycle states
 
@@ -116,13 +116,13 @@ Verified on the live program:
   the compare says the list has moved past the name** (`0x1401a91e3`).
 * `Gui_FindElements` `0x1401a9210`: same walk, collects every active match into a
   `CVec` (`+0/+8/+0x10`), third argument selects exact vs prefix.
-* `LoadAllGuiElementsIntoGlobal` `0x140224ae0`: sorted insert; guards `element != 0`,
+* `Gui_InsertElementIntoGlobalList` `0x140224ae0`: sorted insert; guards `element != 0`,
   `(code & 0x4000f) == 0x4000f`, name length `+0xa50 != 0`, **`+0xba8 == 0`** (already
   registered); stores the new node in `+0xba8`.
 * `Gui_UnlinkAndFreeNode` `0x140269850`: the only remover; requires the same code mask
   and `+0xba8 != 0`, splices the node, decrements the count, frees the node, clears
   `+0xba8`. Called from `Gui_Destructor` `0x14012b801`, `Load` `0x1402940f6`,
-  `saveEventsToProfile?` `0x1402a6fb6`.
+  `Profile_ResetForNewGame` `0x1402a6fb6`.
 
 **Registration happens at creation, inside `CreateShell`.** The first element
 `GUI_initializeFleetMapGui` builds is `MAP_CHART` (name at `0x140364dd8`); its creation
@@ -130,7 +130,7 @@ sequence at `0x1401e2371` is `New(0xe70)` → `GUI_DefaultConstructor` → `Leve
 (attach) → `vtable+0x2c0` (= `Body_ConfigureGuiShell`) → `resetGuiStrings` → field
 writes. `Body_ConfigureGuiShell` ends in `CreateShell` `0x14004edd0`, and `CreateShell`
 calls `vtable+0x30` at `0x14004efda` = `Gui_LoadAndInitElements` `0x1401636b0`, which
-calls `LoadAllGuiElementsIntoGlobal`. So the element is in the registry before the
+calls `Gui_InsertElementIntoGlobalList`. So the element is in the registry before the
 builder writes `stage`/`opacity`.
 
 Consequence for a mod: a native-looking element created with the `+0x2c0` initializer
@@ -150,7 +150,7 @@ New(0xe70) + GUI_DefaultConstructor                        0x140334094 / 0x14012
   -> Body_ConfigureGuiShell                vtable+0x2c0 = 0x14016a350
      -> CreateShell                        0x14004edd0
         -> vtable+0x30                    0x14004efda -> Gui_LoadAndInitElements 0x1401636b0
-           -> LoadAllGuiElementsIntoGlobal 0x140224ae0   (sorted insert, +0xba8 set, count++)
+           -> Gui_InsertElementIntoGlobalList 0x140224ae0   (sorted insert, +0xba8 set, count++)
   -> resetGuiStrings                       0x14015cc30
   -> field writes                          stage (+0x8d8), opacity (+0x8f8), mesh (+0x8ec/+0x8f0), ...
   -> GUI::Load                             vtable+0x88 = 0x140163110 (resolve sprites)
@@ -163,7 +163,7 @@ per frame, while state >= 2:
   GuiMapMap_RegisterHudMarkers             vtable+0xb0 = 0x14015de50 (early-out when opacity <= 0)
 
 destroy:
-  click / script -> Body_Kill             vtable+0x48 = 0x140049ea0
+  click / script -> Thunk_BodyKill             vtable+0x48 = 0x140049ea0
     -> Node_KillSelf                       0x1402805d0 -> vtable+0x40(this, 1)
        -> KillAndQueueDead                 0x1402805e0
           kill children (+0x100) via vtable+0x40
@@ -245,7 +245,7 @@ rewrites presentation fields of **that element**:
     sets `1.0`/`0.0` (`0x140149959`, `0x140149a2c`).
 * `+0x3c8` (logicActive) `0x140147f99`, `0x140148233`, `0x140148494`.
 * `+0xa38` (focusable) `0x14014964f`, `0x14014996c`.
-* reads `+0xc7d` to choose display values (e.g. `0x14014c560`: `Gui_GetTopElementB`
+* reads `+0xc7d` to choose display values (e.g. `0x14014c560`: `Editor_GetLastSelectedNodeB`
   `0x1400db0b0`, `FindGuiElement`, then `Gui_SetValueAndText` `vtable+0x2f0` with the
   selected value or `0`).
 * reads `+0x8ec` (`0x14014cee1`) and `+0x8d8` (`0x14014d20f`) in mesh/stage branches.
@@ -256,7 +256,7 @@ mod write of `+0x8f8`/`+0x8d8` will be overwritten at the next update.
 
 ### The opacity halve/restore pair
 
-`MapModeProps_HalveFloat8f8` `0x14015f6f0` and `MapModeProps_RestoreFloat8f8` `0x14016c2a0`
+`Gui_HalveOpacityOnce` `0x14015f6f0` and `Gui_RestoreOpacityOnce` `0x14016c2a0`
 are one-shot and idempotent:
 
 ```c
@@ -296,9 +296,9 @@ is multiplicative at most once, and 0.5 is the floor).
 | `+0xc7d` | toggle a mode panel | `Gui_ActivateElement` `0x14012d210` / `Gui_DeactivateElement` `0x14012ece0`, via `GUI::_HandleClick` |
 | `+0xc7d = 0` | finish mission-ship selection | `Gui_ApplyMissionShipMapMode` `0x1401bc58c` |
 | `+0x8f8` | fade/pulse/cross-fade per name | `setupPropsSecondaryMapModes` (many sites, e.g. `0x14014958f`, `0x1401496a7`, `0x140149959`, `0x14014ba5f`, `0x14014bc45`) |
-| `+0x8f8` | radar-sector one-shot halve | `MapModeProps_HalveFloat8f8` `0x14015f6f0` |
+| `+0x8f8` | radar-sector one-shot halve | `Gui_HalveOpacityOnce` `0x14015f6f0` |
 | `+0x8f8` | full-screen black overlay | `Gui_CreateBlackOverlay` `0x1401ca216` |
-| `+0x8f8` | fade-out then self-destruct | `Body_PreStepUpdate` `0x14001d4ef` then `Body_Kill` `0x14001d50b` |
+| `+0x8f8` | fade-out then self-destruct | `Body_PreStepUpdate` `0x14001d4ef` then `Thunk_BodyKill` `0x14001d50b` |
 | `+0x8ec`/`+0x8f0` | mesh overlay colour | `GUI_initializeFleetMapGui` `0x1401e358b`/`0x1401e3592` and the six repeats; `Gui_CreateBlackOverlay` |
 | `+0x8d8` | stage of the element | `GUI_initializeFleetMapGui` (17 writes), `Gui_CreateBlackOverlay` `0x1401ca208` |
 | `+0x114` (sprite) | first sprite's stage offset `+1` | `Gui_ApplyMissionShipMapMode` `0x1401bc55d` |
@@ -316,7 +316,7 @@ is multiplicative at most once, and 0.5 is the floor).
 * `Gui_DestroyElementsWithPrefix` `0x140242920` — prefix is **hard-coded `"A_"`**
   (string at `0x14036c790`, loaded at `0x14024294c`); same `vtable+0x48` trampoline; also
   clears `DAT_143a11961`. Callers:
-  `creatureLogic` `0x140040bcf`, `Body_SetSlotOccupant` `0x1402a7d34`,
+  `creatureLogic` `0x140040bcf`, `Profile_ReplaceControlledShip` `0x1402a7d34`,
   `Profile_SetControlledShip` `0x1402a7e7b`. Any mod element whose name starts with `A_`
   is destroyed by these paths.
 * `Gui_ClearChildLists(void *screenObject)` `0x14015cd50` — frees the pointer vector at
@@ -329,7 +329,7 @@ is multiplicative at most once, and 0.5 is the floor).
 * `Gui_ClearActiveElement` `0x14024c660` — calls the current active element's `vtable+0x330`
   (leave) and clears the active-element link `0x143a13e00`. Not a destroy.
 * `GUI_initializeFleetMapGui` `0x1401e2300` — **creates only**. Its complete call list contains
-  no `Gui_Destroy*`, no `Gui_ClearChildLists`, no `Body_Kill`; it ends by calling
+  no `Gui_Destroy*`, no `Gui_ClearChildLists`, no `Thunk_BodyKill`; it ends by calling
   `selectMissileType` `0x140273640`, `setMissionBackground?` `0x1402743b0`,
   `PlayerFleet_UpdatePartStock` `0x140270cd0`, `GUI_InitializeElintPanel` `0x1401d9bf0`,
   `Gui_CreateRadarBackground` `0x1401ed460`, `handleIRST?` `0x1401dc...`,
@@ -361,7 +361,7 @@ is multiplicative at most once, and 0.5 is the floor).
 
 1. **Destroyed** (`+0x48 = 0`, then unlinked and freed). Cause: prefix destroy
    (`"A_"`, `"MISSILE_MARK"`, `"PRESELECT"`), a parent's death, or an explicit
-   `Body_Kill`. After `state = 0` the element is not found, not updated and not drawn;
+   `Thunk_BodyKill`. After `state = 0` the element is not found, not updated and not drawn;
    after `CollectDeadNodes` the pointer is dangling. This is the only permanent loss.
 2. **Alive but not registered for drawing** — `GuiMapMap_RegisterHudMarkers` returns
    immediately when `opacity <= 0.0` (`COMISS` at `0x14015de98`, `JNC 0x14015e911` at
@@ -437,7 +437,7 @@ covers the cockpit as it fades in — the GUI is still there, only black on top.
 `[game]` this matches the observation: the map dims when a missile hits (death cam) and
 during the mission cutscenes, then comes back when the overlay fades out.
 
-Destroying it: the mission script calls `[singleton->vtable + 0x48]` (i.e. `Body_Kill`)
+Destroying it: the mission script calls `[singleton->vtable + 0x48]` (i.e. `Thunk_BodyKill`)
 directly at `0x1402ae077`, `0x1402aee59`, `0x1402bfd3b` and `0x1402c1ebf`, right after
 `Gui_RemoveCursorTexture` `0x140242c10` and clearing the input byte `+0xaa`. So the
 overlay is destroyed, not merely faded, at the end of a transition — and the pointer
@@ -489,7 +489,7 @@ body changing scale (so anything a mod positions by reading that body moves/resi
 * for each: `first sprite = [element+0x8c0][0]`, `[sprite+0x114] = 1` (stage offset);
 * `Gui_SetSpriteAnimation([element+0xbd8], "button_03_on", 1, 0, 0)` `0x1401bc587`;
 * `[element+0xc7d] = 0` `0x1401bc58c`;
-* `addShipsToSilentStrikeGRP?` `0x14027b460` — this is what writes `0x147fc6fd6`.
+* `SilentStrike_UpdateMissionPanel` `0x14027b460` — this is what writes `0x147fc6fd6`.
 
 `Gui_ResetButtonDefaults` `0x1401bc600` (called from `GUI_ClickFunc` `0x140132446`,
 `0x140132ad4`), the "leave the mode" path: walks the four-entry global button table
@@ -499,7 +499,7 @@ body changing scale (so anything a mod positions by reading that body moves/resi
 (the map-target-tool byte). It resets values, never hides or destroys.
 
 The mission flag `0x147fc6fd6` (writers: `Level_ResetGlobalState` `0x1402cbf2b`,
-`Escadra_DetachShips` `0x140201d61`, `addShipsToSilentStrikeGRP?` `0x14027bf2e`) is the
+`Escadra_DetachShips` `0x140201d61`, `SilentStrike_UpdateMissionPanel` `0x14027bf2e`) is the
 "rear/adjust" mode gate that also makes `GUI_ClickFunc` route clicks into the mission-ship
 branches; clearing it is what ends the mode, so a mod that draws while it is set must
 handle both states.
@@ -576,7 +576,7 @@ global shade mode), not by hiding elements and not by a per-element brightness f
 Confirmed with inspected bytes/decompiles:
 
 * the registry addresses, node layout, sorted insert, and the `CreateShell -> +0x30 ->
-  LoadAllGuiElementsIntoGlobal` registration chain (`0x14004efda`, `0x140224ae0`);
+  Gui_InsertElementIntoGlobalList` registration chain (`0x14004efda`, `0x140224ae0`);
 * `+0x48` state semantics and every transition (`Node::add`, `KillAndQueueDead`,
   `SetStatePushDeadList`, `CollectDeadNodes`);
 * the destroy pipeline (`Body_Kill` -> `Node_KillSelf` -> `KillAndQueueDead` ->
@@ -625,7 +625,7 @@ Recorded only; nothing was renamed.
 | `0x140146840` | `setupPropsSecondaryMapModes` | `Gui_RefreshElementProperties` | 35 KB per-name/per-frame property refresh (opacity, stage, focusable, values); the current name implies a one-shot map-mode setup |
 | `0x14015f6f0` / `0x14016c2a0` | `MapModeProps_Halve/RestoreFloat8f8` | `Gui_RadarSectorOpacityHalve/Restore` (if the branch identity is proven) or keep the field-based name | the pair is a generic one-shot opacity halve with latch `+0xc7c`, called for the radar-sector branch; "map-mode props" is the enclosing pass, not the operation |
 | `0x14015de50` | `GuiMapMap_RegisterHudMarkers` | `GuiMapMap_RegisterInWorldLists` | it is vtable `+0xb0`, registers the body in the HUD marker tables and broadcasts to children; it does not only register markers |
-| `0x140224ae0` | `LoadAllGuiElementsIntoGlobal` | `Gui_RegisterElementInGlobalList` | inserts exactly one element into the sorted `GUI_ELEMENTS` list |
+| `0x140224ae0` | `Gui_InsertElementIntoGlobalList` | `Gui_RegisterElementInGlobalList` | inserts exactly one element into the sorted `GUI_ELEMENTS` list |
 | `0x140243110` | `Gui_CloseRadioPanel` | `Gui_BeginRadioPanelClose` | it sets `RADIO_PANEL+0x3cc = 10` and clears the open flag; it never destroys or hides the panel |
 | `0x140251eb0` | `Camera_DeathCamFocus` | keep; note the blackout side effect in the plate | it arms/destroys the stage-`0x45` overlay as part of the death cam |
 
@@ -640,5 +640,5 @@ Recorded only; nothing was renamed.
 4. Does `Gui_ClearChildLists` (four calls in the mode pass) run for map-mode panels, and
    does it break a mod child's hit-test link without killing the body? (The call sites
    were located but not their enclosing names.)
-5. Does anything else call `vtable+0x48` on map-mode elements, or is `Body_Kill` reachable
+5. Does anything else call `vtable+0x48` on map-mode elements, or is `Thunk_BodyKill` reachable
    only through the prefix destroys and the mission-script overlay cleanup?

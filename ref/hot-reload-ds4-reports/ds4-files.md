@@ -93,8 +93,8 @@ i.e. the CRT's `fopen`. Consequences, all from this body:
   otherwise `false` with no exception (`0x140225a3f..0x140225abb`).
 
 Its call sites (13, from xrefs `[code]`): `PrepareMainLoop`, `PreLoadLibraries_` ×5, the ship
-loader `rep_1401a0a70_LoadSeriaFile`, `loadShipBackups?`, `loadSeriaForLibraries_`,
-`rep_140208020_LoadSeriaFile` (wrapper), `!ClickFunc` ×2, `Load`, and `reload_sg`. The ones
+loader `Ship_LoadSeriaAndMarkPrize`, `loadShipBackups?`, `loadSeriaForLibraries_`,
+`Volume_LoadAndRecenter` (wrapper), `!ClickFunc` ×2, `Load`, and `reload_sg`. The ones
 that matter for data files are in §2. It is hooked (log-only) by `hf_probe` today
 (`../../docs/hooks.md`).
 
@@ -120,8 +120,8 @@ Verified callers (xrefs to `0x14024e3e0`) `[code]`:
 | `loadShipBackups?` | `0x14023d2ac` | ship backups (`Ships_backup/`) |
 | `loadShipworks?` | `0x1400d230e` | **`Libraries/parts.seria`** |
 | `BuildQuitMenu` | `0x1401ecba8` | `Libraries/OL.seria` (only in the "Profiles.seria" exit branch) |
-| `FUN_140211e10` (`exit_game`) | `0x140211e36` | `Libraries/OL.seria` |
-| `FUN_140240b90` (`reload_sg`) failure path | `0x140240eba` | `Libraries/OL.seria` |
+| `ExitGame` (`exit_game`) | `0x140211e36` | `Libraries/OL.seria` |
+| `App_ReloadSeria` (`reload_sg`) failure path | `0x140240eba` | `Libraries/OL.seria` |
 | `rep_14022cff0_..._free` = level saver `0x14024e6d0` | `0x14024ec3d` | **`Data/Levels/<name>`** |
 
 ### 1.3 Every std::filebuf open in the game (complete, from xrefs to `OpenFile_`)
@@ -132,13 +132,13 @@ Verified callers (xrefs to `0x14024e3e0`) `[code]`:
 |---|---|---|
 | `0x1401957fb`, `0x14019584d` | `InitializeLogs` | log files |
 | `0x140195a3e` | (mislabeled MSVCP140 function) | one more log-ish open |
-| `0x140224d40` | `FUN_140224c60` = **LoadConfig** | `Config.ini` (mode 1) |
+| `0x140224d40` | `ReadConfigIniFile` = **LoadConfig** | `Config.ini` (mode 1) |
 | `0x1401a3cc3` | `rep_1401952a0_..._Init` = ifstream open helper | dialogue pack |
 | `0x140225a09` | **`LoadSeriaFile`** | any `.seria` (mode 1) |
 | `0x140228c63` | `CreateUserSpaceFiles` | first-run defaults |
 | `0x1401a6bbb` | `InitProfileFile` | `%s/profile.seria` |
 | `0x1401a3de3` | (same helper as above) | another text read |
-| `0x14024d620` | `FUN_14024d520` = **SaveConfig** | `Config.ini` (write) |
+| `0x14024d620` | `WriteConfigIniFile` = **SaveConfig** | `Config.ini` (write) |
 | `0x14024e4b9` | **`SerializeToFile`** | any `.seria` (mode 2) |
 | `0x14024ef4a` | `SaveVolume` | volume/config fragment |
 
@@ -191,7 +191,7 @@ It does **not** contain `ReadDirectoryChangesW`, `GetFileAttributesA/W`,
 `FindFirstFileA` is used only for enumeration: `Resource_EnumFiles` `0x140174643`,
 `Resource_EnumFolders` `0x140174737`, `CreateUserSpaceFiles` `0x140228b9a`,
 `InitProfileFile` `0x1401a6af2`, `DeleteAllFilesInFolderMatchingPattern?` `0x140241c29`,
-`ClickFunc` `0x14013cf4d`, `FUN_140241e90` `0x1402422d6` `[code: xrefs]`. None of these
+`ClickFunc` `0x14013cf4d`, `Profile_EnumerateScreenshots` `0x1402422d6` `[code: xrefs]`. None of these
 compares write times. **There is no change detection anywhere in the game**; a mod that wants
 "reload when the file changed" must do its own `GetFileAttributesEx`/`FindFirstFile` poll.
 
@@ -230,7 +230,7 @@ Read of every data-file reader in this session unless marked otherwise.
 | `Libraries/constructor.seria` | same function, other branch | same | yes (constructor mode) |
 | `Libraries/OL.seria` | `LoadSeriaFile` from `PrepareMainLoop` `0x1401ad9d6` | once, startup | **no** |
 | `Objects/Town/*`, `Objects/Land/*`, `Objects/Rock/*`, `Objects/Docs/*` | `LoadSeriaFile` per file in `PreLoadLibraries_` (names from `get_filenames` `0x14021a2d0`) | once, startup | no |
-| `Ships/*`, `Objects/Designs/*` | ship loader `0x1401b08a0` per name (`rep_1401a0a70_LoadSeriaFile`), called at the end of `PreLoadLibraries_` | once, startup (plus `loadShipBackups_` if the version string changed) | no |
+| `Ships/*`, `Objects/Designs/*` | ship loader `0x1401b08a0` per name (`Ship_LoadSeriaAndMarkPrize`), called at the end of `PreLoadLibraries_` | once, startup (plus `loadShipBackups_` if the version string changed) | no |
 | `<name>.seria` from a UI list | `!ClickFunc` `0x140135297`, `0x14013d875` → `LoadSeriaFile` | on click | **yes, each click reads the file again** (§4.7) |
 | `Data/Dialogs/<lang>.seria_enc` | `LoadDialogue` `0x1402253a0` | startup and **on the language toggle** | **yes** (§4.3) |
 | `Media/media.res` + every `.res` it includes | HGE `Resource_Load` via `Init_HGE` `FUN_1401ad080` | once, startup | no (names registered once) |
@@ -255,7 +255,7 @@ whatever it does; three vanilla call sites demonstrate that this *can* be a full
 1. **The level reload** passes the same `LevelSingleton` again and then calls `Level::Load()`
    (§4.1). It is the normal path for every screen change, not a debug curiosity.
 2. **`LoadDialogue`** explicitly frees/clears the global dialogue table *before* parsing
-   (`rep_140184060_..._free(&DAT_143a1c3a0)` is the first statement) `[code]`. So the
+   (`HashMap_ClearStringPairs..._free(&DAT_143a1c3a0)` is the first statement) `[code]`. So the
    "clear first" convention exists in this code base and was needed for text.
 3. **`loadSeriaForLibraries_`** replaces the editor library object: it builds a fresh `Node`
    first, `SetLink(&DAT_1403ef4f0, node)`, and only then loads into `PARTS_CONSTRUCTOR_SERIA`
@@ -316,7 +316,7 @@ else {
     CopyString((longlong **)&SeriaToLoad,"",(longlong *)0x0);
     WriteToClientLog(1,2,"APP::exit_game initiated.");
     ISerializable_SerializeToFile(ObjectsLibrarySingleton,"Libraries/OL.seria");
-    FUN_14024d520();      /* SaveConfig */
+    WriteConfigIniFile();      /* SaveConfig */
     DAT_143a11901 = 1;    /* exit flag */
 }
 ```
@@ -362,8 +362,8 @@ and `PARTS_CONSTRUCTOR_SERIA`/`EDITOR_LIBRARY` every time the editor setup runs.
 is the one that can be refreshed at runtime for free, and the third-party Shipworks palette
 builds on it (`[notes]` `../../docs/formats.md`; not read here).
 
-Callers of `loadSeriaForLibraries_`: `FUN_1400beea0` at `0x1400beff5` and `0x1400bf2ea`; the
-`SCR_*` dispatcher `SomethingWithLevelSerias` `0x1402ac970` calls `FUN_1400beea0` at
+Callers of `loadSeriaForLibraries_`: `Scene_InitializeForMode` at `0x1400beff5` and `0x1400bf2ea`; the
+`SCR_*` dispatcher `SomethingWithLevelSerias` `0x1402ac970` calls `Scene_InitializeForMode` at
 `0x1402b373e`, `0x1402b381f`, `0x1402b3911` `[code: xrefs]`. That is *screen setup*, not a
 per-frame path — so "enter the editor again" is a safe refresh point for the palette.
 `[guess: the three sites are the editor / extended-editor / builder entries; confirmed by a
@@ -382,7 +382,7 @@ the global part registry — part D's problem, with this I/O caveat: §4.6.
 `LoadDialogue` `0x1402253a0` `[code]`:
 
 ```c
-rep_140184060_..._free(&DAT_143a1c3a0);        /* clear the old table first */
+HashMap_ClearStringPairs..._free(&DAT_143a1c3a0);        /* clear the old table first */
 local_68.ptr = (char *)0x6169442f61746144;     /* "Data/Dia" */
 local_68._8_4_ = 0x73676f6c;                   /* "logs"    */
 if (coreLanguage == 1)      pcVar14 = "russian.seria_enc";
@@ -421,15 +421,15 @@ Read `[code]`:
 inside `PrepareMainLoop`. Write `[code]`:
 
 ```c
-void FUN_140211e10(void) {                       /* exit_game */
+void ExitGame(void) {                       /* exit_game */
   WriteToClientLog(1,2,"APP::exit_game initiated.");
   ISerializable_SerializeToFile(ObjectsLibrarySingleton,"Libraries/OL.seria");
-  FUN_14024d520();                               /* SaveConfig -> Config.ini */
+  WriteConfigIniFile();                               /* SaveConfig -> Config.ini */
   DAT_143a11901 = 1;
   WriteToClientLog(1,2,"APP::exit_game finished successful.");
 ```
 
-`FUN_140211e10` is called from `!ClickFunc` (two sites, 0x140130b87 / 0x140131a7d) and
+`ExitGame` is called from `!ClickFunc` (two sites, 0x140130b87 / 0x140131a7d) and
 `SomethingPreTask` (0x140286ecc, the "exit" path; 0x140286f33, the failed-reload path) `[code]`.
 `BuildQuitMenu` has the same three lines inlined for the `"Profiles.seria"` exit branch
 `0x1401ecba8` `[code, decompiled]`.
@@ -444,7 +444,7 @@ the mechanism slightly wrong — it is exit, not startup).
 
 ### 4.5 `Config.ini`: a ready-made re-read function, and a writer at exit
 
-`LoadConfig` `FUN_140224c60` `[code]`:
+`LoadConfig` `ReadConfigIniFile` `[code]`:
 
 ```c
 _DAT_1439e92b8 = 0xffffffffffffffff;
@@ -453,33 +453,33 @@ lVar3 = OpenFile_(&local_118,"Config.ini",1,0x40);
 if (lVar3 == 0) { ...; (**(code **)*DAT_1439ef248)(DAT_1439ef248,1);
                       (**(code **)*globalAstruct)(globalAstruct,1); return 0; }
 (**(code **)(*globalAstruct + 0x18))(globalAstruct,local_128);   /* Deserialize */
-FUN_14018d3d0();                                                 /* apply keys */
+SetDefaultKeyBindings();                                                 /* apply keys */
 ```
 
 * Only caller: `Main 0x14027e976` `[code: xrefs]` — vanilla reads it once.
-* `FUN_14018d3d0` `[code]` is small: 26 calls of the form
+* `SetDefaultKeyBindings` `[code]` is small: 26 calls of the form
   `rep_140179ee0_tooLongError(buf, &DAT_1439e93a0, 0x1000..0x1009 and 0x1010..0x1017, <keycode>)`,
   then 4 for `DAT_1439ef1c0` and 4 for `DAT_1439e9310` (action ids `0x1000..0x1003`).
   The argument pattern (action id + default key code, copied into a per-context table) looks like
   key-binding defaults `[guess: confirmation is changing a binding in Config.ini and re-running
-  `FUN_140224c60`; it does not touch video mode, fonts or the window, so it is safe to re-run]`.
+  `ReadConfigIniFile`; it does not touch video mode, fonts or the window, so it is safe to re-run]`.
 * Two globals are reset to `-1` before parsing (the two "not set" markers); the rest of the
   config object is overwritten by `Deserialize` only for keys present in the file, so a key
   *removed* from `Config.ini` may keep the old value `[guess: depends on the config class's
   Deserialize; confirm by deleting one key and re-running LoadConfig in a probe]`.
 
-`SaveConfig` `FUN_14024d520` `[code]`:
+`SaveConfig` `WriteConfigIniFile` `[code]`:
 
 ```c
-uVar3 = FUN_140188a00(pppuVar7);  *puVar9 = uVar3;   /* four ints into 0x1439e92b8.. */
+uVar3 = Input_FindJoystickIndex(pppuVar7);  *puVar9 = uVar3;   /* four ints into 0x1439e92b8.. */
 lVar5 = OpenFile_(&local_120);                       /* args elided by the decompiler */
 (**(code **)(*plVar1 + 0x10))(plVar1,&local_128);    /* Serialize; error text names Config.ini */
 ```
 
-Callers: `exit_game` (via `FUN_14024d520()` right after the OL write) and the failed-`reload_sg`
+Callers: `exit_game` (via `WriteConfigIniFile()` right after the OL write) and the failed-`reload_sg`
 path `[code]`. So `Config.ini` is **rewritten at every clean exit** from the in-memory object.
 
-**Verdict: feasible with caveats.** Calling `FUN_140224c60` again is the cheapest real reload in
+**Verdict: feasible with caveats.** Calling `ReadConfigIniFile` again is the cheapest real reload in
 the game: it re-parses the file into the live config object and re-applies key bindings. Caveats:
 (a) only "settings the code reads later from globals" become live — anything copied into the
 window/renderer/level at startup will not (which is the same behaviour as changing a setting in
@@ -511,7 +511,7 @@ Byte-level, in `loadShipworks_` `[code: disassembly]`:
 ```
 
 `loadShipworks_` is called from `SomethingWithLevelSerias` (twice), from `reload_sg` **when
-leaving the editor** and from two `!ClickFunc` sites and `FUN_140211220` `[code: calls to
+leaving the editor** and from two `!ClickFunc` sites and `City_EnterShipworks` `[code: calls to
 0x1400d2260]`. The `reload_sg` one is gated by the editor flag `[code]`:
 
 ```
@@ -586,7 +586,7 @@ the sane *installation* path (the HGE mechanism exists, the game just never uses
 
 * The game's own imports contain `LoadLibraryA` and `FreeLibrary`. Callers of `LoadLibraryA`
   `[code]`: `SoundInit 0x14017ce4b` (loads `bass.dll`), `GetBatteryLife 0x1401741df`, `user32.dll`
-  for raw input in `FUN_140188ce0` (decompiled), and the `GetProcAddress` wrapper `0x14027e6e2`.
+  for raw input in `Input_InitRawInputDevices` (decompiled), and the `GetProcAddress` wrapper `0x14027e6e2`.
   **There is no plugin/mod loader in the game.**
 * The `bass.dll` proxy (`Modloader.v4/bass.dll`, PE32+ x86-64) imports `LoadLibraryA`,
   `FreeLibrary`, `LoadLibraryExW`, `GetModuleFileNameW`, `CreateFileW`, `FindFirstFileExW`,
@@ -642,7 +642,7 @@ ship-info screen, edit that entry in the decoded pack, then switch the language 
 (the `!ClickFunc` path above). Expected: the new text appears once the screen re-asks for it.
 This is the game's own live text reload and it validates the "clear table, then re-read" pattern.
 
-**E3 — `Config.ini` re-read.** From a debug mod, call `FUN_140224c60` on a hotkey after editing
+**E3 — `Config.ini` re-read.** From a debug mod, call `ReadConfigIniFile` on a hotkey after editing
 a key binding, then press the key. Expected: the new binding works; a startup-only setting
 (video mode, language) does not change. Check before the game exits, because `SaveConfig`
 rewrites the file at exit.
@@ -689,7 +689,7 @@ and separates "file can be re-read" (yes) from "values take effect" (part C).
 * Whether `Node::Deserialize` (or the class used for libraries) clears its children on a second
   load — I did not read it; part D owns it. What I can say is that the level path reuses one
   `LevelSingleton` and works `[code: reload_sg]`.
-* Which exact screens the three `FUN_1400beea0` call sites correspond to (editor / extended /
+* Which exact screens the three `Scene_InitializeForMode` call sites correspond to (editor / extended /
   builder); a breakpoint inside `loadSeriaForLibraries_` would settle it.
 * The full set of `Config.ini` keys the game reads only at startup vs reads live; `ref/config-ini.md`
   lists keys, but I did not map them to readers.

@@ -257,7 +257,7 @@ Body struct (`/Body`, size `0xa40`) — relevant fields:
   copies `oid` verbatim (`CopyString(&param_1->oid, src, src->oid.length)`), and `Creature` attach /
   detach paths use `Creature_RefreshPartFromDefinition` / `Body_ResetPartToDefinition` which restore
   from the definition. No code path rewrites `+0x190` to a different name (the only `+0x190` writers on
-  a `Body` are `Body_CopyConstructor` / `Body_DeepCopyFields` / `bodySecondaryInit`).
+  a `Body` are `Body_CopyConstructor` / `Body_DeepCopyFields` / `Body_DeserializeHeaderProperty`).
 * `Aircraft_ArmAndLaunch` itself looks the plane up by `plane+0x190` in `PLANE_TLL`
   (`RbTree_EscadraNameLowerBound(&PLANE_TLL, &local_d8, param_1 + 0x32)` where `0x32*8 = 0x190`),
   confirming that a carrier's plane part still carries the library moid at launch time.
@@ -291,7 +291,7 @@ param_1->craftActivated = param_2->craftActivated;     // +0x890
 ```
 
 The library value comes from the part definition's **`m_logic`** property, deserialised in
-`Body::bodySecondaryInit` `0x140025240` (Body vtable `+0x28`):
+`Body::Body_DeserializeHeaderProperty` `0x140025240` (Body vtable `+0x28`):
 
 ```text
 1400262f4  CMP R14,0x7

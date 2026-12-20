@@ -157,7 +157,7 @@ used when a saved ship/design is assembled (`Creature_FinalizeNewCreature 0x1401
   Pin rendering uses `GfxQuad`s loaded from `slot_pin`, `slot_pin_master`, `slot_pin_slave`; the
   green-brick/bumpmap appearance is renderer/texture territory (not read), not slot logic.
 - **`Body+0x1c0 = m_meta`** (qword; serialized as `m_meta` when nonzero by
-  `SerializeHeader` (`Body::SerializeHeader`) `0x14004f010` at `0x14004fa82..fac2`, parsed by `bodySecondaryInit
+  `SerializeHeader` (`Body::SerializeHeader`) `0x14004f010` at `0x14004fa82..fac2`, parsed by `Body_DeserializeHeaderProperty
   0x140025240` at `0x140025e15` via `strtoull`-style parse of key `m_meta` at `0x140352fec`).
   `Editor_GenerateSlots` FERMA/ROTOR/ROTATION/BUILDING clear bit 41
   (`0x20000000000`) and MODUL sets it (`0x14020c093..0x14020c0da`).
@@ -307,7 +307,7 @@ which part families.
   `Editor_CreateSlotPinElements 0x1400dbf60`, `Editor_RebuildSlotPins 0x1400d3dd0`,
   `Editor_CreateSlotEntry` EH cleanup `0x140337400`.
 - Serialize/deser: `Slot_SerializeToStream 0x1402dd440`; slot parse in
-  `bodySecondaryInit 0x140025240` (slots into `Body+0x350`); copy in
+  `Body_DeserializeHeaderProperty 0x140025240` (slots into `Body+0x350`); copy in
   `Body_DeepCopyFields 0x140017e70`; `NamedLinkRecord_CopyConstruct 0x1402db900`.
 - Matching/attach: `Body_TryAttachBodies 0x1402dbb20`, `Body_LinkAdjacentParts 0x140053110`,
   `Body_TryPairWith 0x1402dca50`, `Body_IsMountedOrPaired 0x1402dd230`,

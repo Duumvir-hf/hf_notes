@@ -11,7 +11,7 @@ Question asked: a mod flies a carrier's planes in a tactical battle while the ca
 
 1. **Identity:** for an expanded record the battle does **not** build a fresh creature from a design. `deployFromReserve` `0x1402d6e90` pops the front of the reserve list `0x147fc73b0` and calls `Creature_SpawnFromTemplate` `0x1402672c0`, which **moves the record's own part objects** into the level and returns the creature that already owned them. The `Property` wrapper node is consumed; on return `Ship_ExtractFromBattle` `0x14020ef30` builds a new wrapper node around the same parts. Only *compact* records (negative `Creature+0xc80` load time) are first re-cloned from the ship library by `Escadra_RebuildMembersFromTemplates` `0x1400f9460`. **[code]**
 2. **Persistence:** a destroyed part is **omitted** from the save, not written as dead and not restored to full health. `Body_CollectSubtreeLinks` `0x14001cfa0` returns immediately for a part whose state `+0x48` is 0, and `Body::SerializeHeader` `0x14004f010` has **no property for the node state at all** (it does write `m_health` `+0x2c8` and `m_health_max` `+0x2cc`, so partial damage persists). The real "restored to full" risk is the unload helper, not the serializer (section 2.4). **[code]**
-3. **Destroying one part outside combat:** the game's own route is `Escadra_ApplyBlastDamage` `0x1400f0cc0` → `Ship_ApplyStrategicBlastDamage` `0x1400e6aa0`, which subtracts `*(f32*)(part+0x2c8)` and, at `<= 0`, writes 0 and calls the part's vtable slot **`+0x48` = `Body_Kill` `0x140049ea0`**, then `Creature_CalculateStats`. A mod can do exactly that for one logic-500 plane part. It is safe on a record that is not in the level: the game does it itself on the strategic map, and CCU shelling does it on campaign records. **[code] [mod]**
+3. **Destroying one part outside combat:** the game's own route is `Escadra_ApplyBlastDamage` `0x1400f0cc0` → `Ship_ApplyStrategicBlastDamage` `0x1400e6aa0`, which subtracts `*(f32*)(part+0x2c8)` and, at `<= 0`, writes 0 and calls the part's vtable slot **`+0x48` = `Thunk_BodyKill` `0x140049ea0`**, then `Creature_CalculateStats`. A mod can do exactly that for one logic-500 plane part. It is safe on a record that is not in the level: the game does it itself on the strategic map, and CCU shelling does it on campaign records. **[code] [mod]**
 4. **Vanilla plane loss:** a launched plane **is** the carrier's plane part (`Aircraft_ArmAndLaunch` detaches the part from its master and adds it to the level world), so when it is destroyed the record's part dies with it, disappears from `parts`, from the hangar vector and from the save. Nothing on the return path resurrects a dead plane. **[code]**
 5. **Precedent:** `highfleet-allies/ccu/src/shelling/strike.rs` already applies persistent part damage and part removal to campaign ship records (health write + vtable `+0x48` kill + `Creature_CalculateStats` + clearing `Escadra+0x52c`). **[mod]**
 
@@ -69,7 +69,7 @@ Callers: `battleManagerTick` `0x1402cc3b3`, `retreatPointCheck` `0x1402cbc60`, `
 
 * **Alive path:** detach the creature and every part from the global node, hand the parts to `CURRENT_LOCATION->worldTrade` / `Level_m_world_trade` (or the location shop), then `Creature_CalculateStats(creature, 0, 0)`.
 * **Dead / dismantled path** (`m_tele_dynamic == 0` or state 6/7, not skirmish/cached profile):
-  `Body_RebuildSubtreeList(&creature->base, &vec, 1, 1)` → `Creature_ResetToDesign` → `ReturnCreatureGunAmmoToInventory` → `Creature_AddFuel` → `MakeGlobal(profile, flag, 0)` → per part: antenna parts (logic `0x38e`) destroyed, others flagged → **a new `Node(0x128)` named after the ship is created, `APP_MoveVolume(vec, newNode)` moves the parts into it, and that node is appended to `creature->m_escadra` (`+0xa70`)** → `Body_SetSlotOccupant(profile, 0, creature)` and the creature's global-list link is cleared.
+  `Body_RebuildSubtreeList(&creature->base, &vec, 1, 1)` → `Creature_ResetToDesign` → `ReturnCreatureGunAmmoToInventory` → `Creature_AddFuel` → `MakeGlobal(profile, flag, 0)` → per part: antenna parts (logic `0x38e`) destroyed, others flagged → **a new `Node(0x128)` named after the ship is created, `APP_MoveVolume(vec, newNode)` moves the parts into it, and that node is appended to `creature->m_escadra` (`+0xa70`)** → `Profile_ReplaceControlledShip(profile, 0, creature)` and the creature's global-list link is cleared.
 
 So after a battle the fleet holds a **fresh wrapper node around the same part objects**; the parts (and their damage) are what survives.
 
@@ -79,7 +79,7 @@ So after a battle the fleet holds a **fresh wrapper node around the same part ob
 * `Creature_RestoreDetachedParts` `0x140062e10` is called **on every live creature of the global creature list** (`0x143faa5d8`) when `DAT_147fc6fb6 == 0` (not started from the editor).
 * The roster `0x147fc7590` and the enemy vector `0x147fc73d8` are unlinked; `Fleet_SetVolume(0)` runs.
 * `PropertyList_RemoveDeadCraft` `0x1400f0fb0` runs on **every escadra of the enemy side vector `0x143a159c0`**.
-* `ReturnCreatureGunAmmoToInventory`, `Creature_DistributeRepairPoints`, `MapUi_SelectFleet`, `COMBAT_COUNT` trigger.
+* `ReturnCreatureGunAmmoToInventory`, `Escadra_DistributeCrewPoints`, `MapUi_SelectFleet`, `COMBAT_COUNT` trigger.
 
 `SCR_COMBAT_SKIRMISH_ReturnShips` `0x1402ce8f0` and `SCR_COMBAT_SKIRMISH_PVP_ReturnShips` `0x1402ceee0` call the same `Creature_RestoreDetachedParts` (xrefs `0x1402ceb24`, `0x1402cefff`); the missile teardown `0x1402d4f20` and `MapCraft_ReturnChildrenToParent` `0x1402cb6a0` too.
 
@@ -181,7 +181,7 @@ So the plane stock is **purely derived from the live parts of the subtree**: kil
 | slot | target | role |
 |---|---|---|
 | `+0x40` | `KillAndQueueDead` `0x1402805e0` | `(this, removeFromMaster)`: kills children in `+0x100`, calls vtable `+0x68` when the flag is set, clears the links at `+0x50`/`+0x58`, sets `+0x48 = 0`, pushes the node onto the dead list `0x143a2de10` |
-| **`+0x48`** | **`Body_Kill` `0x140049ea0`** | the non-explosive removal: frees a projectile state for logic 900, calls vtable `+0x298` when `field413_0x9c4+0xc != 0`, queues every live joint dead, then `Node_KillSelf` |
+| **`+0x48`** | **`Thunk_BodyKill` `0x140049ea0`** | the non-explosive removal: frees a projectile state for logic 900, calls vtable `+0x298` when `field413_0x9c4+0xc != 0`, queues every live joint dead, then `Node_KillSelf` |
 | `+0x60` | `remove` `0x14004ba00` | detach a child body from this node (re-projects position/angle, stage offset) |
 | `+0x68` | `0x140281080` | detach **self** from the master: `master->vtable[+0x60](master, this)`; returns 1 when there is no master |
 | `+0x78` | `Node_IsStateActive` `0x140005e60` | |
@@ -218,7 +218,7 @@ do {
   *(float *)(part + 0x2c8) = *(float *)(part + 0x2c8) - damage;       // subtract HP directly
   if (*(float *)(part + 0x2c8) <= 0.0 && creature->base.master.node != part) {   // never the root part
     *(undefined4 *)(part + 0x2c8) = 0;                                  // health = 0
-    (**(code **)(*(longlong *)part + 0x48))(part);                     // Body_Kill
+    (**(code **)(*(longlong *)part + 0x48))(part);                     // Thunk_BodyKill
   }
 } while (next part);
 if (root is a frame) BreakUpFrame(root, 1);
@@ -238,11 +238,11 @@ For the carrier record `S` (Creature) and one of its plane parts `P`:
 
 1. Revalidate: `S+0x28 & 0x2f == 0x2f` (creature class bits), `P` is an entry of `S->parts` (`+0x1330`, stride `0x18`, node at `+8`) with `P+0xb8 == S` (owner), `P+0x3c4 == 500`, `P+0x48 != 0`.
 2. `*(f32*)(P + 0x2c8) = 0.0;` (health, `offset_of!(Body, health)`).
-3. `P->vtable[+0x48](P)` = `Body_Kill(P)` (`0x140049ea0`). **Not** `Body_DieExplode` (vtable `+0x200`, `0x140023ac0`): that is the combat death — it writes the TADS damage message, may call `Body_Explode`, spawns rupture debris/shells/particles and ends on the node kill.
-4. `Creature_CalculateStats(S, 1, 0)` (`0x14007fcf0`) to rebuild `parts`, unlink the stale hangar entry and refresh `+0x14c8` / `+0x17dc`. Without this the dead node's `Link` stays in `+0x14c8` until the next stats pass, and readers (`PlayerLaunchPlane`, `shipCardsMainStatsDisp?`, `Hud_DrawIncomingShellWarnings`, `CreateMapAircraftGroup`) would touch it.
+3. `P->vtable[+0x48](P)` = `Thunk_BodyKill(P)` (`0x140049ea0`). **Not** `Body_DieExplode` (vtable `+0x200`, `0x140023ac0`): that is the combat death — it writes the TADS damage message, may call `Body_Explode`, spawns rupture debris/shells/particles and ends on the node kill.
+4. `Creature_CalculateStats(S, 1, 0)` (`0x14007fcf0`) to rebuild `parts`, unlink the stale hangar entry and refresh `+0x14c8` / `+0x17dc`. Without this the dead node's `Link` stays in `+0x14c8` until the next stats pass, and readers (`PlayerLaunchPlane`, `Creature_BuildCardStatsText`, `Hud_DrawIncomingShellWarnings`, `CreateMapAircraftGroup`) would touch it.
 5. Re-read `*(u32*)(S + 0x17dc)` and `+0x14c8..+0x14d0` to confirm.
 
-Guard used by CCU and worth copying: if `P` still owns live children (`Node::children` at `+0x100`, length != 0) zero the health but **do not** call `Body_Kill`, because `KillAndQueueDead` kills every child in `+0x100`.
+Guard used by CCU and worth copying: if `P` still owns live children (`Node::children` at `+0x100`, length != 0) zero the health but **do not** call `Thunk_BodyKill`, because `KillAndQueueDead` kills every child in `+0x100`.
 
 **Is it safe while the ship is not in the battle level?** Yes, by the game's own usage: `Ship_ApplyStrategicBlastDamage` runs on strategic-map records (no level) and does exactly steps 2–4, and CCU shelling does the same on campaign records after the raid has returned (`ccu/src/shelling/strike.rs`). The kill detaches the part from its master, so the dead-node collector's "master must be 0" rule is satisfied. **[code] [mod]** — the mod's own plane case has not been run yet.
 
@@ -306,7 +306,7 @@ Compile-time assertions for every offset used above: `Node::state` `0x48`, maste
 1. **Resolve the carrier record.** `Property*` (pre-combat card `+0xbc0`, or the escadra's ship list node `+0x10`) → `Node_GetFirstChildOwner` `0x14021b070` → Creature `S`. Check `*(u8*)(S + 0x28) & 0x2f == 0x2f`.
 2. **Find the plane part `P`** in `S->parts` (`+0x1330`, stride `0x18`, node at `+8`) with `*(usize*)(P + 0xb8) == S`, `*(i32*)(P + 0x3c4) == 500`, `*(i32*)(P + 0x48) != 0`, and the craft/loadout of the plane that was shot down (`P+0x190` / `P+0x3f8`) — best keyed by `Node::id` (`+0x78`) recorded when the mod spawned that plane.
 3. **Keep the full native record:** `*(u8*)(fleet + 0x52c) = 0` (`canBeUnloaded`), fleet from `*(usize*)(S + 0xa70)`. This is what makes the loss survive the next unload/compact rebuild, and the flag is serialized.
-4. **Kill the part:** `*(f32*)(P + 0x2c8) = 0.0;` then `P->vtable[+0x48](P)` (`Body_Kill` `0x140049ea0`) — only when `P` has no live children (`Node::children` `+0x100` length == 0); otherwise zero the health only.
+4. **Kill the part:** `*(f32*)(P + 0x2c8) = 0.0;` then `P->vtable[+0x48](P)` (`Thunk_BodyKill` `0x140049ea0`) — only when `P` has no live children (`Node::children` `+0x100` length == 0); otherwise zero the health only.
 5. **Refresh:** `Creature_CalculateStats(S, 1, 0)` (`0x14007fcf0`).
 6. **Verify:** `*(u32*)(S + 0x17dc)` decreased by one and `+0x14c8..+0x14d0` no longer holds `P`. The next `Profile::Save` will omit the part, so the loss is permanent across loads.
 
@@ -327,7 +327,7 @@ What **not** to do:
 * `Body_CollectSubtreeLinks` `0x14001cfa0` skips every part with `state (+0x48) == 0`; `Profile::Save` `0x1402a73a0` collects with that filter, so a destroyed part is omitted from the save.
 * `Body::SerializeHeader` `0x14004f010` writes `m_health` `+0x2c8` / `m_health_max` `+0x2cc` and has no property for the node state `+0x48` (string-reference set + instruction scan).
 * `Creature_CalculateStats` `0x14007fcf0` rebuilds `parts` (`+0x1330`) from the subtree; `Creature_AccumulatePartStats` `0x140071380` fills `craftHangars` `+0x14c8` and `m_tele_crafts` (`+0x17dc`) from parts with logic 500; `Creature_ResetStatAccumulators` `0x140061e70` unlinks the old entries.
-* Body vtable `0x140352a30`: `+0x40` `KillAndQueueDead`, `+0x48` `Body_Kill` `0x140049ea0`, `+0x60` `remove`, `+0x68` detach (`0x140281080`), `+0x78` `Node_IsStateActive`, `+0x80` `Body_Relink`.
+* Body vtable `0x140352a30`: `+0x40` `KillAndQueueDead`, `+0x48` `Thunk_BodyKill` `0x140049ea0`, `+0x60` `remove`, `+0x68` detach (`0x140281080`), `+0x78` `Node_IsStateActive`, `+0x80` `Body_Relink`.
 * The game's own out-of-combat part destruction is `Escadra_ApplyBlastDamage` `0x1400f0cc0` → `Ship_ApplyStrategicBlastDamage` `0x1400e6aa0`: health subtraction at `+0x2c8`, zero + vtable `+0x48` kill at `<= 0` (never the root part), then `CalculateStats`.
 * `Aircraft_ArmAndLaunch` `0x14002e930` detaches the plane part from its master (`vtable+0x68`) and adds it to `Level_m_world` — the flying plane is the carrier's part.
 * `Creature_RestoreDetachedParts` `0x140062e10` only restores alive logic-500 entries from `+0x1528`.

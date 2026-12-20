@@ -28,15 +28,15 @@ Decoded 2026-10-23 for the simulator session (stateless, no hysteresis).
   Body_AddWorldAngle (0x140055ab0, slot +0xe0) summing +0x138 along the master chain (+0x88).
   Servo reads +0x138 directly, so a non-b2 engine would be compared in local frame. Swivel engines are b2.
 - Servo is called from Part_HandleCommand (0x1400533f0) <- AiShipTick, AiShip_SteerController,
-  AiWeaponController, Player_SendThrustCommands, UpdateShipsAndMapFrame, FUN_140079b20.
+  AiWeaponController, Player_SendThrustCommands, UpdateShipsAndMapFrame, Creature_BroadcastCommand19A.
 - NOT determined: frame ordering of the sync vs the servo call (which sync/step precedes which); so a one-tick
   stale angle (angle from before the step) is not ruled out. Not known if the logger 'ang' is b2+0x38 or +0x138
   (hook code is not in Ghidra; check the hook source). If both are the same float, they are identical bitwise.
 
 ## Frame ordering and command latency (2026-10-23)
-!FrameFunc (0x1401a8970) at 0x1401a8eb8..ec2 calls in this order: FUN_140286e40, SomethingPhysicTask (0x140286380),
+!FrameFunc (0x1401a8970) at 0x1401a8eb8..ec2 calls in this order: SomethingPreTask, PhysicTask_RunFrame (0x140286380),
 SomethingInputTask (0x14018dbf0), then 0x140011180 ...
-SomethingPhysicTask: (a) vtable +0x168 Body_PreStepUpdate (0x14001d440: drag/gravity forces, ttl; no servo, no angle
+PhysicTask_RunFrame: (a) vtable +0x168 Body_PreStepUpdate (0x14001d440: drag/gravity forces, ttl; no servo, no angle
 writes), (b) snapshot loop: +0x158 = +0x13c (prev ang vel), +0x148..+0x154 = prev pos/vel, (c) b2World_Step(dt=1/coreFrameRate, 10 iters),
 (d) vtable +0x160 = Body_SyncFromB2 (slot confirmed by vtable delta: AddWorldAngle at 140354d20 (+0xe0), SyncFromB2 at 140354da0 = +0xe0+0x80 = +0x160;
 +0x168 at 140354da8 = PreStepUpdate), (e) contacts.

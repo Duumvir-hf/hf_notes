@@ -37,7 +37,7 @@ Status: **archived review record (2026-10-26).** The local GUI_ClickFunc analysi
 * **Map move:** `MAP_MAP/LOCATION/ESCADRA/CRAFT/MISSILE` write `PLAYER_ESCADRA+0x2d0` (target position), `+0x2d8` (target Link), `+0x461 = 1`, `+0x368 = 9000.0f`, `+0x464 = 1.0f`, then press `MAPMODE_THRUST_SLIDER`; `UpdateStrategicFleet` consumes them (move start `0x1401131a5..0x1401131c3`, clears at `0x140112dae`, `0x140112de7`, `0x1401133b2`).
 * **Economy:** `BUY_BUY` (`0x140138564`): `delta = slider - owned`, price `*(int*)(ammo+0x170)`, `Profile_SubtractCash(profile, price*delta, 0)`; `FUEL_BUY_SLIDER` compares `[gui+0xc0c]` with `CURRENT_LOCATION+0x274`. Sell ship `SELL_YES` -> `sellShipButton` `0x140252270`.
 * **Shipworks:** fast-repair cards are the vector at `ship+0x19b8`, count `+0x19c0`, capped at 4 by `SAVE_DESIGN_OK`.
-* **Open (the workspace's own list):** the editor object behind `FUN_1400db0b0` (`+0x4f0`, `+0x8c8` arrays), the element layout of `Profile+0x560` (missile inventory), the group object at `creature+0x158` used by the hot-seat path, the several meanings of `DAT_147fc6fc4`, whether the `MAP_*` move behaves identically for every fleet type (needs a live map test).
+* **Open (the workspace's own list):** the editor object behind `Editor_GetLastSelectedNodeA` (`+0x4f0`, `+0x8c8` arrays), the element layout of `Profile+0x560` (missile inventory), the group object at `creature+0x158` used by the hot-seat path, the several meanings of `DAT_147fc6fc4`, whether the `MAP_*` move behaves identically for every fleet type (needs a live map test).
 
 ## Second pass 2026-10-26 (items that were "not applied" on the first pass)
 | Address | Name | Verified by decompile |
@@ -47,7 +47,7 @@ Status: **archived review record (2026-10-26).** The local GUI_ClickFunc analysi
 | `0x1401f7d50` | `BuildSkirmishSlotScreen` | skirmish slot list over `DAT_147fc6880`: `TITLE_SLOT_SKIRMISH`, name, score (`profile+0x1cc`), progress (`floor(profile+0x118*100)`), delete button, `TITLE_BACK` |
 | `0x1401d3500` | `BuildCampaignSlotScreen` | **by analogy only** (same callee set, workspace role); body not read |
 | `0x140292ab0` | `Profile_GetActive(skirmish, cached)` | list (`ProfileListStart` / `DAT_147fc6880`) entry at `ProfileNumber`; cache `DAT_147fc6870` |
-| `0x14028b400`, `0x14028b3c0` | `ProfileVec5c0_EmplaceBack`, `_PushBack` | append a 0x50-byte record to the vector at `Profile+0x5c0` (record type unknown; hire-captain and hot-seat sale use it) |
+| `0x14028b400`, `0x14028b3c0` | `Profile_FreeCaptainsEmplaceBack`, `_PushBack` | append a 0x50-byte record to the vector at `Profile+0x5c0` (record type unknown; hire-captain and hot-seat sale use it) |
 | `0x140252270` | `sellShipButton?` (plate only) | mode 0 credits `GetValue*count*condition` to `Profile+0x2a8`; mode != 0 goes through `TransferShopItemToPlayer` into the city shop (`CURRENT_LOCATION+0x348`) |
 
 * **A false lead in the workspace:** names such as `rep_1401f80a0_...` carry the **1.151 address**; the workspace read `0x1401f80a0` as a 1.163 function ("profile-delete helper"). In 1.163 that address is an instruction inside `BuildSkirmishSlotScreen`. Do not resolve a `rep_XXXX` name by address in the 1.163 program.

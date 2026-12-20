@@ -21,7 +21,7 @@ Scene writers:
 
 | Address | Setter | Value | Scene |
 |---|---|---|---|
-| `0x1402cf53b` | `FUN_1402cf4d0` | 0 | `CraftsVsCrafts.seria` |
+| `0x1402cf53b` | `SCR_CRAFTS_VS_CRAFTS` | 0 | `CraftsVsCrafts.seria` |
 | `0x1402d0d7f` | `0x1402d0d20` | 1 | `CraftsVsMissile.seria` |
 | `0x1402d4618` | `0x1402d45c0` | 1 | `Missile.seria` |
 | `0x1402ca80a` | `FUN_1402ca2b0` | 2 or 3 | scripted bomber / tutorial branch (`SCR_BOMBERS`/`TUTORIAL_AAM_CRAFTS`) |

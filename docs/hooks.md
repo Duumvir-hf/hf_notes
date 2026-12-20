@@ -61,7 +61,7 @@ Besides the `0x140303fb4` wrapper above, `hf_probe` ([mods/probe.md](mods/probe.
 | `0x1400631a6`, `0x1400631ec`, `0x14006320d`, `0x1400631fe`, `0x140064723` | AI stand-off knobs (`0.35`, `1000`, `660`, `600`) | operand repoints; same note |
 | `0x140262226` (84 bytes) | unguarded list-head writes (Khiva crash) | entry-style detour; [findings/end-game.md](findings/strategy/end-game.md#the-khiva-end-game-crash-unguarded-list-writes-1163-probable-cause) |
 | `0x1400efa2a`, `0x1400ef9fb` | AI aircraft launch group size | [findings/ai/ai-aircraft-launch.md](findings/ai/ai-aircraft-launch.md) |
-| `FUN_140032fb0` entry (`0x140032fb0`) | bomblet lifetime (sixth argument) | [findings/cluster-bomblet-ttl.md](findings/combat/cluster-bomblet-ttl.md) |
+| `Projectile_ExplodeAndCluster` entry (`0x140032fb0`) | bomblet lifetime (sixth argument) | [findings/cluster-bomblet-ttl.md](findings/combat/cluster-bomblet-ttl.md) |
 | `0x14002e3a0` (also owned above by multicharge) | AI launch limits per target (1 per second, 10/2/1 in flight) | coordinate with the owner |
 
 Rule for sites that another mod may already have patched (for example `0x140303fb4` with `hf_draw_test` or `hf_probe` installed): pre-check the expected bytes (the 5 bytes of the original `E8 rel32`) before preparing the patch and skip the feature on a mismatch. With patchy a failed prepare makes `install_permanently` fail and `init` return false, which would take every QoL feature down with it.

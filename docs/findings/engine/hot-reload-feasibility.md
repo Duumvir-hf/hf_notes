@@ -41,4 +41,4 @@ Question: can a Highfleet 1.163 mod (a) be hot-swapped, (b) re-read its JSON con
 Do not use any of this on a save you care about before the stage-1 log is clean.
 
 ## Not determined
-Whether `ReadConfigIniFile` is safe to re-run mid-game; the D3D11 device threading flag; what sets `HGE+0x978`; whether the video task uses its bool argument; meaning of `FUN_14000e430` (resets the intrusive list heads at 0x1403c6320..0x1403c6380, called on every level request; left unnamed), `FUN_1400beea0` (editor/shipworks entry, 3 args), flags 0x143a11903/08.
+Whether `ReadConfigIniFile` is safe to re-run mid-game; the D3D11 device threading flag; what sets `HGE+0x978`; whether the video task uses its bool argument; meaning of `Aircraft_ResetGroupMaps` (resets the intrusive list heads at 0x1403c6320..0x1403c6380, called on every level request; left unnamed), `Scene_InitializeForMode` (editor/shipworks entry, 3 args), flags 0x143a11903/08.

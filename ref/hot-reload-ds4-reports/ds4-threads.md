@@ -120,7 +120,7 @@ Disassembly of the task chain (`[code]`, bytes quoted):
 
 ```
 0x1401a8eb8  E8 83 DF 0D 00   CALL 0x140286e40   SomethingPreTask
-0x1401a8ebd  E8 BE D4 0D 00   CALL 0x140286380   SomethingPhysicTask
+0x1401a8ebd  E8 BE D4 0D 00   CALL 0x140286380   PhysicTask_RunFrame
 0x1401a8ec2  E8 29 4D FE FF   CALL 0x14018dbf0   SomethingInputTask
 0x1401a8ec7  E8 B4 82 E6 FF   CALL 0x140011180   SomethingAITask
 0x1401a8ecc  E8 BF E6 F7 FF   CALL 0x140127590   SomethingGameTask
@@ -328,11 +328,11 @@ global `SeriaToLoad` `0x1403c1390` (length `0x1403c13a0`, capacity `0x1403c13a8`
 `0x14025b012`, sets `0x143a11903` / `0x143a11908`, builds a loading GUI when the name is
 `Map.seria` or `City_generated.seria`, and then calls three small helpers `[code]`:
 
-* `FUN_1402db350` `0x1402db350` — only compares the name and sets two booleans
+* `SetSkirmishFlagsFromLevelName` `0x1402db350` — only compares the name and sets two booleans
   (`BOOL_147fc6f80`, `DAT_147fc6f81`); no I/O `[code, decompiled]`.
-* `FUN_14000e430` `0x14000e430` — resets a block of intrusive list heads
+* `Aircraft_ResetGroupMaps` `0x14000e430` — resets a block of intrusive list heads
   (`0x1403c6340..0x1403c6380` stride 0x10, plus `0x1403c6320/0x1403c6330`) `[code]`.
-* `FUN_1402e4b50` `0x1402e4b50` — stops/frees audio objects in the `somethingAudio` table `[code]`.
+* `SFX_FreeLevelScopedSounds` `0x1402e4b50` — stops/frees audio objects in the `somethingAudio` table `[code]`.
 
 The load happens at the **next** frame's first task, `SomethingPreTask` `0x140286e40`
 `[code, decompiled + disassembly]`:
@@ -347,7 +347,7 @@ The load happens at the **next** frame's first task, `SomethingPreTask` `0x14028
 ```
 
 So frame *N* (the click) builds and renders the loading screen; frame *N+1* blocks inside
-`SomethingPreTask` while `FUN_140240b90` `0x140240b90` parses the scene, then clears the
+`SomethingPreTask` while `App_ReloadSeria` `0x140240b90` parses the scene, then clears the
 request. The request is made from in-frame code (`ClickFunc`, `SomethingWithLevelSerias`,
 `UpdateStrategicFleet`, `creatureLogic`, `UpdateMapAircraftGroup`, `precombatOk` are
 callers of `0x14025afd0` `[code, xrefs]`), so "next frame" is the normal case.
@@ -484,7 +484,7 @@ Verdict: **feasible with caveats**; the old DLL is never unloaded, which is the 
 Three groups, three answers.
 
 1. **Per-scene scripts (`*.seria` for a level) — feasible.** The game itself re-reads them
-   on every scene change through `SeriaToLoad` → `FUN_140240b90` in `SomethingPreTask`
+   on every scene change through `SeriaToLoad` → `App_ReloadSeria` in `SomethingPreTask`
    (§4.3). Editing the file and changing screens is already a hot reload of that data; a
    mod can also request the same reload by writing `SeriaToLoad` at S1. This is the only
    game-data path that is designed to be re-run.
@@ -494,7 +494,7 @@ Three groups, three answers.
    game rewrites those files at startup `[notes]`. `LoadSeriaFile` does have other callers
    (`PreLoadLibraries` `0x1402337c2..0x140234706`, `loadSeriaForLibraries?`,
    `loadShipBackups?`, `ClickFunc` for save loading, `Load` `0x140293f90`,
-   `FUN_140240b90`, `FUN_140224ec0`) `[code, xrefs]`, but there is no path that re-parses
+   `App_ReloadSeria`, `Scene_LoadMapSeria`) `[code, xrefs]`, but there is no path that re-parses
    the libraries into the live objects, and doing it by hand means freeing and rebuilding
    every `Body`/`Creature`/shop reference in the process while Box2D is live.
 3. **Media and global config (`Media/media.res`, fonts, sounds, `Config.ini`) — not
@@ -639,7 +639,7 @@ Product: 0.02 s per frame. `doRecoil_global` `0x143a11909` zeroes it. No other t
 0x1401a8fef UCOMISS XMM0,XMM7 ; JP/JZ skip   ; 0.0
 0x1401a8ff6 CMP byte [0x1403c0df0],0 ; JZ skip
 0x1401a8fff DIVSS XMM6,XMM2                  ; 1.0 / 50.0
-0x1401a9007..0x1401a901e                     ; - FUN_1402abd10(= ring[last]/1e6, work seconds)
+0x1401a9007..0x1401a901e                     ; - Perf_GetFrameTimeSeconds(= ring[last]/1e6, work seconds)
 0x1401a9023 MULSS XMM1,[0x140352844]         ; * 1000.0f (read from memory)
 0x1401a902b CVTTSS2SI RCX, XMM1              ; truncate to int ms
 0x1401a9030 CALL qword [0x140351120]         ; Sleep
@@ -654,13 +654,13 @@ nothing is slept (`JBE` at `0x1401a9021`) `[code]`. No sqrt/abs.
 **L4. Frame health value**:
 
 ```
-fVar12 = FUN_1402abd50(DAT_147fc6a88,0);   // 1 / mean(ring of up-to-100 work times), i.e. FPS
+fVar12 = Perf_GetFpsForOffset(DAT_147fc6a88,0);   // 1 / mean(ring of up-to-100 work times), i.e. FPS
 fVar12 = fVar12 / coreFrameRateFlt_;       // FPS / 50
 if (0.0 <= fVar12) { FLOAT_1403c0e14 = 1.0; if (fVar12 <= 1.0) FLOAT_1403c0e14 = fVar12; }
 else FLOAT_1403c0e14 = 0.0;
 ```
 
-`FUN_1402aba30` (`0x1402aba30`) sums the 100 ring entries and divides by 100.0 to get the
+`Perf_SumFrameTimes` (`0x1402aba30`) sums the 100 ring entries and divides by 100.0 to get the
 mean work time, caching it at timer+0x370 (invalidated to -1 by each stamp, `0x1402ab9c6`)
 `[code]`. So this is "FPS the game would have if the sleep were removed", clamped to [0,1].
 
@@ -673,7 +673,7 @@ bVar11 = ...;  // passed in SIL/ECX to SomethingVideoTask
 ```
 
 The ring here (`DAT_143a1c450`, 20 entries max) holds this frame's **work time** (appended
-at `0x1401a9046` from `FUN_1402abd10`, which reads the value stamped before the sleep), and
+at `0x1401a9046` from `Perf_GetFrameTimeSeconds`, which reads the value stamped before the sleep), and
 the sample is the middle entry. Terms: 50.0, that sample, 1.1 (constant at the site)
 `[code, decompiled]`. With a 5 ms work time the ratio is ~3.6, so no frame is skipped; the
 heuristic only becomes active when a frame's work approaches ~18 ms. The bool's consumer
@@ -717,7 +717,7 @@ campaign/zoom; `/3600.0` makes hours `[code, decompiled]`. Not used here.
   `vcomp140.dll` a worker pool used by `Precache` (§3.1) `[code for the vcomp calls; the
   other two are out of static scope]`. `Precache` is the only known place where game code
   runs off the main thread.
-* **Whether `FUN_140240b90` re-enters the resource manager** for media: not read (the
+* **Whether `App_ReloadSeria` re-enters the resource manager** for media: not read (the
   loader's body was not decompiled); the scene-script path is proven by the call site and
   by `LoadSeriaFile` being one of its callees (`0x140240e54`).
 

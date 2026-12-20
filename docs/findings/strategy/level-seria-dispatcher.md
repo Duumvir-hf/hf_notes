@@ -10,7 +10,7 @@ Source: read-only Ghidra scripts over the v1.151 and v1.163 programs.
 
 The function a task called `HandleSomethingLevelSeria` is named `Screen_UpdateLevelSeria` in both Ghidra databases. Nothing in either is named `Handle*`.
 
-Earlier notes mention it: [version-differences.md](../../version-differences.md) (level-script labels, "very likely" the 1.163 `FUN_1402ac970`), [porting-1151-1163.md](../../porting-1151-1163.md) ("probable") and [open-questions.md](../../open-questions.md) (unread). This finding upgrades the 1.163 identification: the function at `0x1402ac970` is now named `Screen_UpdateLevelSeria` in the 1.163 program, and every SCR_* string below is referenced exactly once, from that function. The address-trend guess is no longer needed.
+Earlier notes mention it: [version-differences.md](../../version-differences.md) (level-script labels, "very likely" the 1.163 `Scene_UpdateLevelScript`), [porting-1151-1163.md](../../porting-1151-1163.md) ("probable") and [open-questions.md](../../open-questions.md) (unread). This finding upgrades the 1.163 identification: the function at `0x1402ac970` is now named `Screen_UpdateLevelSeria` in the 1.163 program, and every SCR_* string below is referenced exactly once, from that function. The address-trend guess is no longer needed.
 
 ## v1.151
 

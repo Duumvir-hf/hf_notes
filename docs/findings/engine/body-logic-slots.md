@@ -9,7 +9,7 @@ Related: [creature logic ID map](creature-logic-id-map.md), [ship serializer](..
 `m_logic_i1` is **`Body + 0x3e4`**, one of nine generic per-logic scratch slots on a part body.
 It is a real registered property (that is why the name exists in the image), but **the only gameplay code that reads it is `creatureLogic` (`0x140033b90`)**, and only for a handful of logic ids.
 Vanilla `parts.seria` not mentioning it is expected: `Body_InitDefaultFields` zeroes all nine slots for every body and vanilla data never writes them.
-Outside `creatureLogic` only three functions touch the field: `Body_InitDefaultFields` (zero), `bodySecondaryInit` (property applier: name -> field) and `SerializeHeader` (save).
+Outside `creatureLogic` only three functions touch the field: `Body_InitDefaultFields` (zero), `Body_DeserializeHeaderProperty` (property applier: name -> field) and `SerializeHeader` (save).
 
 ## The family (same 14 names in both builds)
 
@@ -32,7 +32,7 @@ No Ammo, Stats, Creature or Level record parses `m_logic_*`.
 
 * `Body_InitDefaultFields` zeroes them: qword stores at `0x1400498ff` (`+0x3cc`, i.e. the state counter plus `f1`), `0x140049906` (`+0x3d4`), `0x14004990d` (`+0x3dc`), `0x140049914` (`+0x3e4`), `0x14004991b` (`+0x3ec`), and the `+0x3f8/+0x418/+0x438` strings to empty.
   So every body starts with state 0, `f1..f4 = 0`, `i1..i4 = 0` and empty strings.
-* `bodySecondaryInit` is a name-dispatched property applier: it compares the incoming name with the `m_logic_` literal plus the suffix and stores the value (`i1` `0x140027495`, `i2` `0x1400274df`, `i3` `0x140027529`, `i4` `0x140027573`, `s1` string assign `0x1400276cc`).
+* `Body_DeserializeHeaderProperty` is a name-dispatched property applier: it compares the incoming name with the `m_logic_` literal plus the suffix and stores the value (`i1` `0x140027495`, `i2` `0x1400274df`, `i3` `0x140027529`, `i4` `0x140027573`, `s1` string assign `0x1400276cc`).
   Values arrive as `double` and are converted: `CVTSD2SS` -> `CVTTSS2SI` -> int store (`0x14002748a..0x140027495`), so `m_logic_i1=3.9` becomes 3.
   This is why a hand-written `m_logic_i1=` line in a ship or part file works even though the editor never offers it.
 * `SerializeHeader` (`0x14004f010`) saves them back when non-default (`i1` read at `0x140050e9b`, `i2..i4` at `0x140050ee5/0x140050f2f/0x140050f79`), so a slot survives a ship save/load and a design copy.
@@ -78,7 +78,7 @@ Verified while tracing the readers; complements [creature-logic-id-map.md](creat
 ## Corrections to earlier notes
 
 * `logic-120-delayed-airbrake-warhead.md` labels `+0x3cc` as `m_logic_i1`. **Wrong:** `+0x3cc` is the per-logic state counter, is not serialized and has no registered name; `m_logic_i1` is `+0x3e4`.
-* `hf_walkers/docs/DESIGN.md` says `m_logic_i1` is "read by `bodySecondaryInit`". It is **written** by it; nothing in the leg logic reads it, which is what makes the editor leg tag safe.
+* `hf_walkers/docs/DESIGN.md` says `m_logic_i1` is "read by `Body_DeserializeHeaderProperty`". It is **written** by it; nothing in the leg logic reads it, which is what makes the editor leg tag safe.
 * The `creatureLogic` call to `FireGun` at `0x14003ae82` ("logic id not identified" in `weapons-index.md`) belongs to **logic 800**.
 * `creature-logic-id-map.md` rows 130/132 should be read with the `i1 == 2` gate from above.
 

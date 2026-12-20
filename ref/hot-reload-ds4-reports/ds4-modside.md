@@ -577,7 +577,7 @@ and that the game never holds a payload address (assert by `FreeLibrary` immedia
 * The exact role of each slot in the `0x1403c11cc` / `0x1403c11d0` / `0x143a119a4` triple (which is
   min, max, current). I read their image-time values, the two instructions qol replaces, the
   `UpdateZoom` triple writes and the xref sets; the assignment is `[guess]`, confirmable by
-  decompiling `UpdateZoom` `0x14026af9a` and `FUN_14024f170`.
+  decompiling `UpdateZoom` `0x14026af9a` and `GetDefaultZoom`.
 * Whether a mid-game `VirtualProtect` on a `.text` page can fail on this build (no game run allowed).
 * The real `patch_count` for a given user config — readable from their log
   (`src/session.rs:470-472`), not from static analysis.

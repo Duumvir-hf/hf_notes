@@ -22,7 +22,7 @@ The credit goes to the gun's **current index**, not the type the rounds were bou
 ## When they run (the surprising part)
 Despite the name, the reserves are funded while the **pre-combat screen** is up, twice:
 
-* `FUN_1402d9500` (called by `buildSquadPrecombatScreen` `0x1402d74ff`) rebuilds the lists `0x147fc73b0` (player ships from the fleet property list) and `0x147fc75a8` (from the second argument vector), then calls `InitBattleGunAmmoReserves(&DAT_147fc75a8)`.
+* `Precombat_SplitFleetIntoReserveLists` (called by `buildSquadPrecombatScreen` `0x1402d74ff`) rebuilds the lists `0x147fc73b0` (player ships from the fleet property list) and `0x147fc75a8` (from the second argument vector), then calls `InitBattleGunAmmoReserves(&DAT_147fc75a8)`.
 * `ammoSelectButtonPress_` `0x14026f880` first calls `InitBattleGunAmmoReserves(&DAT_147fc73b0)` (the reserve list), then rebuilds `AMMO_SELECT` for each card. It runs on screen entry **and after every ammo click**.
 
 The click path (`GUI_ClickFunc`):
@@ -43,5 +43,5 @@ So every click refunds the ship's current pool to the profile and then re-splits
 * Tested in game 2026-10-28: same ammo on player and ally, inventory holds before/after the battle.
 
 ## Open
-* The split byte in `FUN_1402d9500` and the exact role of `0x147fc75a8` at pre-combat build time (it is the wave list during the battle per [battle-ally.md](../ships/battle-ally.md)).
+* The split byte in `Precombat_SplitFleetIntoReserveLists` and the exact role of `0x147fc75a8` at pre-combat build time (it is the wave list during the battle per [battle-ally.md](../ships/battle-ally.md)).
 * Other refund callers (extract `0x1401f3c10`, scene exits `0x1402ce060` / `0x1402ce8f0` / `0x1402ceee0`) were not re-read for this note.

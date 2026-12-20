@@ -134,7 +134,7 @@ quad = *(GfxQuad **)(DAT_1439e7fa0 + 8 + byte*8);       /* font->sprites[byte] *
 if (quad) {
     x = (int)(DAT_1439e7f9c + _DAT_1439e8010 + glyphAdvance);
     y = (int)(DAT_1439e7fa8 + _DAT_1439e8014 [+ renderScale correction]);
-    if (colourOverride(+0xd84) != 0) setSpriteFields(quad, (A<<24)|(+0xd84 & 0xffffff), -1);
+    if (colourOverride(+0xd84) != 0) Gfx_QuadSetColour(quad, (A<<24)|(+0xd84 & 0xffffff), -1);
     quad->+0x16c = ambient(+0xa14);
     Gfx_QuadRenderEx(quad, x, y, g_rotation, g_textRenderScale * g_textScale, 0.0);
 }
@@ -201,7 +201,7 @@ Two of these are the ones that bite:
   their quads grow and drift into their neighbours. `hgeAnimation_Update` is also gated on
   `g_textRenderScale == 1.0`, so any other ambient freezes cell animation playback.
 * **`+0x98c` is the only alpha** for an animation cell: the reader always sets
-  `setSpriteFields(quad, A<<24 | 0xffffff)`, so `+0xd84` and `fontcolor` do not tint cells.
+  `Gfx_QuadSetColour(quad, A<<24 | 0xffffff)`, so `+0xd84` and `fontcolor` do not tint cells.
 
 The submit itself is `Gfx_QuadRenderEx 0x140172aa0` = `Gfx_QuadSetGeometry(quad,x,y,angle,h,v)` +
 HGE vtable `+0x2e0` = `Gfx_SubmitQuadA 0x140085f40` = `Render_SetBlendState(hge, quad+0x168)` +

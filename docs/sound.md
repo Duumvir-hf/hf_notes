@@ -22,7 +22,7 @@ Call the game's own sound player, `playSFXSound` at **`0x1402e30e0`** (Ghidra `p
 | 7 | `[rsp+0x30]` (u64) | `0` | second multiplier pointer (volume is not touched; `+0x90` of the sound object); the stock radio passes 0 [code] |
 | 8 | `[rsp+0x38]` (u8) | `0` | reaches the last argument of the HGE play call (vtable `+0x150`), probably loop [guess] |
 | 9 | `[rsp+0x40]` (i32) | `0` | picks one of three option-volume multipliers (`DAT_1403c1250..1264`); which slider each is: [guess] |
-| 10 | `[rsp+0x48]` (u8) | `0` | no effect seen in `FUN_1402e2da0` besides the `param_3 == 0` test [code] |
+| 10 | `[rsp+0x48]` (u8) | `0` | no effect seen in `SFX_ComputeMixParams` besides the `param_3 == 0` test [code] |
 | 11, 13 | `[rsp+0x50]`, `[rsp+0x60]` (u8) | `0`, `1` | [not read] |
 | 12 | `[rsp+0x58]` (f32) | `0.0` | pan [code] |
 
@@ -39,7 +39,7 @@ It ran from `hf_ally`'s battle-manager hook (`0x1402cc260`, the game thread) [ga
 ## The pitfall: the volume pointer (the reason v0.10.0 was silent) [game]
 Argument 6 is stored in the sound object (`+0x88`). The per-frame updater (`0x1402e5000`, mislabeled `...sqrtf` in Ghidra) calls `FUN_1402e2da0` for every live sound, which ends with `volume *= *param_6` [code]. The stock radio stores the call's return value (1.0) in that float right after the call. v0.10.0 passed a float holding 0.0: the call returned 1.0 (`-> 1` in the log), `client.log` had no error, and nothing was audible. v0.10.1 initialises the float to 1.0: audible [game]. Rules:
 * The pointer is **kept** for the life of the sound: never a stack local (use-after-return). `hf_ally` uses a ring of 8 statics, all `1.0f`.
-* Both `playSFXSound` and `FUN_1402e2da0` null-check it (`if (p != 0)`), so **NULL should also work and is the simpler choice** [code]; untried in game.
+* Both `playSFXSound` and `SFX_ComputeMixParams` null-check it (`if (p != 0)`), so **NULL should also work and is the simpler choice** [code]; untried in game.
 * Debug rule: a logged `-> 1` with no audio points at volume (this pointer, argument 4, the game's volume sliders), not at the name lookup.
 
 ## The game's own GUI switch sounds [code, 2026-12-14]

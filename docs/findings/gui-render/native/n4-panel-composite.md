@@ -550,7 +550,7 @@ the *default* stage 2 (`0x1401e2a90`, no `+0x8d8` write, attached to the root at
 and is plainly visible in game with its 3 sprites at layers 2..3. So some pass does draw
 layers below 6 on the map, and the exact pass that draws the `0x3c..0x45` band for the cockpit
 is not finally proven here (the map scene's loop at `0x14030cea6` is the best candidate because
-`MAP_CHART` is at `0x3f` and its draw is the one that calls `handlePauseUnpause`). This does
+`MAP_CHART` is at `0x3f` and its draw is the one that calls `Hud_DrawPauseOverlay`). This does
 not change the recommendation: the knobs have to be *strictly above* `0x43`, which works under
 either pass.
 

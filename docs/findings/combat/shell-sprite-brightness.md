@@ -87,7 +87,7 @@ objects created by one synchronous impact:
 `Body_GetInheritedLightShift` (`0x140033ac0`) and stores the result in the render
 transform at `+0x44`. `Body_GetInheritedLightShift` multiplies `+0x8f8` through the
 Body master chain. The same field is the map-mode GUI alpha changed by
-`MapModeProps_HalveFloat8f8` / `RestoreFloat8f8` (guard byte `+0xc7c`), and
+`Gui_HalveOpacityOnce` / `RestoreFloat8f8` (guard byte `+0xc7c`), and
 `Body_UpdateHudMarkers` uses it as a gate before drawing markers.
 
 The explosion flash Body created by `CreateShell` (`0x14004edd0`) has **no sprite**.

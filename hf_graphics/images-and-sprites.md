@@ -92,7 +92,7 @@ floats)`, then:
 
 | write | from |
 |---|---|
-| `setSpriteFields(quad, colour, -1)` | descriptor `+0x14c` |
+| `Gfx_QuadSetColour(quad, colour, -1)` | descriptor `+0x14c` |
 | quad `+0x16c` (the "ambient"/glyph float) | descriptor `+0x150` |
 | **quad `+0x168` (the blend flags, [sprite-blend-byte.md](sprite-blend-byte.md))** | descriptor `+0x148` |
 | `originX` / `originY` (the hotspot) | descriptor `+0x140` / `+0x144` |
@@ -157,7 +157,7 @@ only the effect. Declare a real hotspot (the centre is the vanilla convention) a
 (`0x140172aa0`) places the **hotspot**, not the top-left corner.
 
 ## Resource getters [code]
-Looked up by resource type through `CopyNameIntoMedia?` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
+Looked up by resource type through `ResManager_FindRecord` `0x140178950` (stock enum: `RES_TEXTURE` 2, `EFFECT` 3, `TARGET` 6, `SPRITE` 7, `ANIMATION` 8, `FONT` 9, `DISTORT` 11); each calls virtual `Get` (slot 1) on the found `ResDesc`.
 
 | Address | Type | Role |
 |---|---|---|

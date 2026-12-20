@@ -189,7 +189,7 @@ Same mechanism, next two properties:
 
 `sprintf(local_b8,"CHECK ERROR: %s, %d", "D:\\!ESSENTIALS\\PROJECTS\\HYBRID FLEET 2013EX\\main.cpp", 0x9239)`
 followed by `writeTimeToLog_(local_b8)` and `WriteToClientLog(0,3,...)` — read at 0x14024da1b inside
-`FUN_14024d960`. `[code]` Sixteen source paths of the original project are in the binary (AircraftLogic.cpp,
+`ShipDesign_SaveFromEditor`. `[code]` Sixteen source paths of the original project are in the binary (AircraftLogic.cpp,
 Body.h, Body.cpp, Creature.cpp, D3DEngine.cpp, Editor.cpp, Escadra.cpp, FX.cpp, Gui.cpp, InputTask.cpp, Joint.cpp,
 main.cpp, Profile.cpp, Level.cpp, VideoTask.cpp) and `writeTimeToLog_` 0x1400a0b10 prepends `"%H:%M:%S "` and
 appends the line to a global linked list at 0x1403ef328. `[code]` That list is read by a small function at
@@ -209,13 +209,13 @@ stdin/read loop in the writer, no console import). So no "dev console hotkey" ex
 
 ### 4.1 Read exactly once
 
-`FUN_140224c60` is the reader:
+`ReadConfigIniFile` is the reader:
 
 ```
   lVar3 = OpenFile_(&local_118,"Config.ini",1,0x40);
   ...
   (**(code **)(*globalAstruct + 0x18))(globalAstruct,local_128);   // Deserialize(stream)
-  FUN_14018d3d0();
+  SetDefaultKeyBindings();
 ```
 
 `[code]` 0x140224c60. It has exactly one caller: `Main` at 0x14027e976 (`get_function_xrefs`). `[code]`
@@ -223,7 +223,7 @@ So editing Config.ini while the game runs does nothing until the next start.
 
 ### 4.2 Written at init and at exit
 
-The writer `FUN_14024d520` opens `Config.ini` for output and calls the object's `Serialize`
+The writer `WriteConfigIniFile` opens `Config.ini` for output and calls the object's `Serialize`
 (`(**(code **)(*plVar1 + 0x10))(plVar1,&local_128)`); it is called from `initGame` (0x1401a94d0, near the end),
 from `exit_game` 0x140211e10, and from the failure branch of `reload_sg`. `[code]`
 Practical note for testing: the game rewrites `Config.ini` at start and exit, so a key you add by hand can be
@@ -266,7 +266,7 @@ applied only when the device is recreated).
 This is the closest thing the game has to a dev mode, and it is reachable at runtime from UI code and from level
 scripts.
 
-### 5.1 Entering: `FUN_1400beea0(inMenu, moveCamera, constructorMode)`
+### 5.1 Entering: `Scene_InitializeForMode(inMenu, moveCamera, constructorMode)`
 
 ```
   IN_MENU_ = param_1;
@@ -287,7 +287,7 @@ Note the third mode: a **test-design loader** that reads `Objects/Designs/Test/<
 `DAT_147fc6fb6` is set — a leftover dev facility for iterating on one design. `[code]` for the path construction;
 `[guess]` that it is only used by the editor's "test" entry (flag has no other writer found in a quick pass).
 
-Callers (`get_function_xrefs`): `FUN_1402109d0` at 0x140210b90 and three sites inside the level-script interpreter
+Callers (`get_function_xrefs`): `Hud_ShowLandModePrompt` at 0x140210b90 and three sites inside the level-script interpreter
 `SomethingWithLevelSerias` (0x1402b373e, 0x1402b381f, 0x1402b3911). `[code]`
 → a `*.seria` level file can put the game into the editor; so can our mods by calling 0x1400beea0 directly.
 
@@ -310,7 +310,7 @@ the in-memory library over `Libraries/parts.seria`. Any mod that injects parts i
 editor round-trip will persist its injected parts to disk (or, worse, persist a broken library). It is also how the
 game itself "saves" editor changes.
 
-Callers: `ClickFunc` (0x140138060, 0x140138929), `FUN_140211220` (0x14021124b), `SomethingWithLevelSerias`
+Callers: `ClickFunc` (0x140138060, 0x140138929), `City_EnterShipworks` (0x14021124b), `SomethingWithLevelSerias`
 (0x1402b372b, 0x1402b38ef), and **`reload_sg` itself** (0x140240d3d, guarded by `if (IsInEditor != '\0')`). `[code]`
 
 ### 5.3 `loadSeriaForLibraries_` 0x1400d09a0 — a *runtime* re-read of `parts.seria`
@@ -323,7 +323,7 @@ Callers: `ClickFunc` (0x140138060, 0x140138929), `FUN_140211220` (0x14021124b), 
   if (bVar1) { copy class name "EDITOR_LIBRARY"/"CONSTRUCTOR_LIBRARY"; AssignRandomId(...,1); ... set part ids to 999 ... }
 ```
 
-`[code]` 0x1400d09a0. Called from `FUN_1400beea0` at 0x1400beff5 and 0x1400bf2ea — i.e. **every time the editor is
+`[code]` 0x1400d09a0. Called from `Scene_InitializeForMode` at 0x1400beff5 and 0x1400bf2ea — i.e. **every time the editor is
 entered, the library is re-read from disk**, replacing the previous `PARTS_CONSTRUCTOR_SERIA` object. So a
 "reload parts.seria" operation already exists, with the caveat that it swaps a global out from under anything that
 still points into the old library.
@@ -362,7 +362,7 @@ Sequence, quoted from the decompile:
 ```
   WriteToClientLog(1,2,"APP::reload_sg initiated with %s.",param_1);
   loopVarLessThan15000 = 0;                       // clear the active-body table count
-  free(someKindOfFileIO_ list); FUN_1401bc280();
+  free(someKindOfFileIO_ list); Arcade_ClearCreatureSlots();
   _TARGET_SCREEN_X_ = 0; ZOOM_LEVEL = 3; MIN_ZOOM_LEVEL = 0; MAX_ZOOM_LEVEL = 4;
   _FAST_SHAKE_X = 0; SLOW_SHAKE_X = 0;  ... a dozen scalar globals reset ...
   clear two intrusive lists (someKindOfFileIO_, DAT_143a15a50)
@@ -389,7 +389,7 @@ Sequence, quoted from the decompile:
      CopyString(&SeriaToLoad,"",0);
      WriteToClientLog(1,2,"APP::exit_game initiated.");
      ISerializable_SerializeToFile(ObjectsLibrarySingleton,"Libraries/OL.seria");
-     FUN_14024d520();                                   // write Config.ini
+     WriteConfigIniFile();                                   // write Config.ini
      DAT_143a11901 = 1;                                 // quit flag
      WriteToClientLog(1,2,"APP::exit_game finished successful.");
   }
@@ -432,7 +432,7 @@ level is (re)loaded by name.
   ... if (IS_IN_CAMPAIGN_ || BOOL_147fc6fd2) { DAT_143a1190c = ZOOM_LEVEL; MakeGlobal_(DAT_1439e9388,1); }
   ... if (name is "Map.seria" or "City_generated.seria") build the loading screen GUI ...
   DAT_147fc6fb3 = 0; loadAircraftMaps_ = 1;
-  FUN_1402db350(name); FUN_14000e430(); FUN_1402e4b50();
+  SetSkirmishFlagsFromLevelName(name); Aircraft_ResetGroupMaps(); SFX_FreeLevelScopedSounds();
 ```
 
 `[code]` 0x14025afd0. `SeriaToLoad` is a `std::string` at 0x1403c1390 (size at +0x10 = 0x1403c13a0, capacity at
@@ -452,7 +452,7 @@ This is *the* generic "go to this scene" entry point.
     if (DAT_1403c13a0 != 0) {                       // std::string::size(SeriaToLoad) != 0
       if (size == 4 && *(int*)SeriaToLoad == 'exit') { clear; exit_game(); return; }
       ...
-      cVar5 = FUN_140240b90(SeriaToLoad.data());    // = reload_sg
+      cVar5 = App_ReloadSeria(SeriaToLoad.data());    // = reload_sg
       if (cVar5 == '\0') { exit_game(); }            // 0x140211e10
       CopyString(&SeriaToLoad,"",0);
       DAT_143a11903 = 0; DAT_143a11908 = 0;
@@ -516,7 +516,7 @@ test: call it from a hook immediately after `Level::Load` and see whether the ne
 ```
 
 `[code]` 0x140212850. Callers: `DrawShipworksScreen` 0x1400c3f70 (0x1400c5345), `somethingShipworks?` 0x1400c7400
-(0x1400d05c2), `ClickFunc` (three sites), `FUN_14024d960` (0x14024e2d2). `[code]`
+(0x1400d05c2), `ClickFunc` (three sites), `ShipDesign_SaveFromEditor` (0x14024e2d2). `[code]`
 So **the design list is rebuilt from the folder every time the screen is drawn** — dropping a new `.seria` into
 `Ships/` shows up without a restart as soon as the shipworks/design screen is opened again. That is a working
 hot-reload for ship designs today, with no mod at all (only the *design list*; the individual designs are loaded
@@ -584,8 +584,8 @@ default `CORE_LANGUAGE=2` (Config template at 0x140371a10). `[code]`
 
 * `LocalFileReadAndUpdate` 0x140269b60 — despite the name it is *not* a file watcher. It manipulates the
   `someKindOfFileIO_` list (removes one entry), sets `fileRead_ = 1`, `QWORD_1403bd00c = 1`, `doRecoil_global = 0`,
-  then calls `FUN_140006d70(path)`. `[code]` Do not build a reload design on this name.
-* `SomethingPreTask`/`SomethingPhysicTask`/… are unnamed original classes (`*Task` singletons created by
+  then calls `String_Tidy(path)`. `[code]` Do not build a reload design on this name.
+* `SomethingPreTask`/`PhysicTask_RunFrame`/… are unnamed original classes (`*Task` singletons created by
   `CreatePreTaskSingleton` etc.). The names carry no semantics; use the addresses.
 * `rep_1401f68c0_KERNEL32.DLL::FindNextFileA` at 0x140212850 is really `get_filenames` (the doc-folder scanner), not
   a thin import wrapper. `[code]`
@@ -691,7 +691,7 @@ Caller: `if (ret == 0) exit_game()`. `[code]`
 
 ### 9.5 `IsInEditor`
 
-Set 1 at the end of `FUN_1400beea0` (0x1400c0173); set 0 in `loadShipworks_` (0x1400d25bc). Tested in `reload_sg`:
+Set 1 at the end of `Scene_InitializeForMode` (0x1400c0173); set 0 in `loadShipworks_` (0x1400d25bc). Tested in `reload_sg`:
 
 ```
 140240d34: CMP byte ptr [0x1403ef368], R13B     ; R13B = 0 here
@@ -726,7 +726,7 @@ writer, that also confirms §4.2's normalisation.)
 
 **E2 — prove the scene reload path from a mod (30 min, low risk).**
 A log-only mod with a hotkey: log the string at 0x1403c13b0 (the current level name; written by `reload_sg` on
-success at 0x140240f38 and cleared by `FUN_14034d320` at 0x14034d377), then call `SetLevelSeriaToLoad_(name, 0, 0)`
+success at 0x140240f38 and cleared by `DtorGlobal_String_1403c13b0` at 0x14034d377), then call `SetLevelSeriaToLoad_(name, 0, 0)`
 with that exact name. Expect `APP::reload_sg initiated with Map.seria.` / `LEVEL reload successful with Map.seria.` /
 `APP::reload_sg finished successfull` in `client.log` and the loading screen. Do it while standing on the strategic
 map, not mid-battle. Cancels the experiment if the name is empty (never loaded through `reload_sg` in that session).

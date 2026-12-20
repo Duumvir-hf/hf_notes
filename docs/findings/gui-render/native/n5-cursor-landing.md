@@ -41,7 +41,7 @@ log, `[guess]`. Nothing in the program was modified. The shared Ghidra instance 
 | `0x140040e76` | `creatureLogic` landing-transition branch | window | `Gui_BlackoutOverlay_BeginClear` (fade out, object stays) |
 | `0x1402130b0` / `0x140213fc0` | `Gui_BlackoutOverlay_BeginClear` / `_BeginOpaque` | decompile | reuse the singleton, never touch its stage |
 | `0x1401ca120` | `Gui_CreateBlackOverlay` | note 02 + xrefs | the stage is the creation argument |
-| `0x1402ae06d`..`0x1402ae077` | level-script kill of `BLACK` | window | `[singleton]->vtable[+0x48]` = `Body_Kill` |
+| `0x1402ae06d`..`0x1402ae077` | level-script kill of `BLACK` | window | `[singleton]->vtable[+0x48]` = `Thunk_BodyKill` |
 | `0x143a13b08` | `BLACK` singleton | xrefs | 5 readers; kill sites only in level scripts |
 | `0x1403bd0a0` | static flags | `read_memory` | `01 01 01 01 00 00 00 00` (band and overlay switches are 1) |
 
@@ -88,7 +88,7 @@ so the cursor (stage `0x45`, sprite offset 0) lands in layer **`0x45`**, the las
 
 `Body_InitDefaultFields` `0x140049570` does `XOR EBP,EBP` at `0x1400495a5`, then
 `+0x8b8 = RBP` at `0x1400495c3`. The only writers of `+0x8b8` are `Body_SetCreatureSprite`
-`0x140052021`, `bodySecondaryInit` `0x14002552e` and `Body_DeepCopyFields` `0x140017ed4`. A GUI
+`0x140052021`, `Body_DeserializeHeaderProperty` `0x14002552e` and `Body_DeepCopyFields` `0x140017ed4`. A GUI
 cursor therefore never enters the special list, and the P1 pass never touches it:
 
 ```text
@@ -311,7 +311,7 @@ Two facts come straight out of this table:
 | OK, teardown | level load | the whole GUI world is destroyed (dump `#27` has 4 elements); the map is rebuilt on return (`GUI_initializeFleetMapGui` `0x1401e2300`, dump `#28`) |
 | CANCEL | `GUI_ClickFunc` `0x1401356ab` | `Gui_DestroyElementsByName("PRELANDING")` at `0x1401356b2` — **prefix** match, kills TXT/OK/CANCEL/MINIFIG/DESCRIPTION; then `Gui_BlackoutOverlay_BeginOpaque(... zOrder 0x45 ...)` at `0x1401356dc` |
 | cover fade | `creatureLogic` `0x140040e76` | `Gui_BlackoutOverlay_BeginClear(delay, 0, 1.0, parent, zOrder 0x3b, 0)` — fades, does not destroy |
-| cover kill | level script `0x1402ae06d`..`0x1402ae077` (also `0x1402aee4f`, `0x1402bfd2c`, `0x1402c1eb0`) | `RCX = [0x143a13b08]`, `[RCX]->vtable[+0x48]()` = `Body_Kill` |
+| cover kill | level script `0x1402ae06d`..`0x1402ae077` (also `0x1402aee4f`, `0x1402bfd2c`, `0x1402c1eb0`) | `RCX = [0x143a13b08]`, `[RCX]->vtable[+0x48]()` = `Thunk_BodyKill` |
 
 So:
 
@@ -330,7 +330,7 @@ Gui_BlackoutOverlay_BeginOpaque(l) : if [0x143a13b08] == 0 -> CreateBlackOverlay
   The zOrder argument (0x45 from the CANCEL branch, 0x3b from `creatureLogic`) only matters in
   the create branch. A cover created by the prelanding panel keeps stage `0x44` for its whole
   life, including while it is faded to opacity 0. It is finally killed by the level script's
-  `Body_Kill`, or survives until the next level load.
+  `Thunk_BodyKill`, or survives until the next level load.
 * CCU's fallback is therefore **under-specified**: it checks identity (pointer + stage) but not
   visibility (state/opacity), so an invisible cover at `0x44` latches `PRELANDING_UP`.
 
@@ -492,7 +492,7 @@ Recorded only; nothing was renamed.
 1. Which exact click destroyed `PRELANDING_*` between dump `#20` and `#21` (LAND vs a
    `PRELANDING_CANCEL` hit test); the log's click name and the dump's element set disagree.
 2. Does the prelanding `BLACK` ever stay alive past a level load (i.e. does the level script's
-   `Body_Kill` at `0x1402ae077` always run)? Dumps `#26`/`#28` say it did in this run.
+   `Thunk_BodyKill` at `0x1402ae077` always run)? Dumps `#26`/`#28` say it did in this run.
 3. Whether `creature+0x340 -> city+0x2ec` (the `creatureLogic` `0x140040477` branch) is ever
    clear during a normal campaign landing; that branch is the "go straight to the city, skip
    the panel" case.

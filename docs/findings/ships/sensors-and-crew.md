@@ -4,7 +4,7 @@ Status: **read from the 1.163 ship stats recompute; not run in game.** Tags: leg
 
 Read in the 1.163 ship stats recompute (inside `rep_14006db30_GetValue`, Ghidra name wrong; the stats loop around `0x140072200`-`0x140072614`) and its helper `FUN_140061260`.
 
-**The helper `FUN_140061260(ship, ship_array, part_array, scale, angle_a, angle_b, ...)`** merges one part's 360-entry sector array (`Body +0x508`, `m_sectors`) into one of the ship's 360-entry arrays, over an angle range (and an optional second range).
+**The helper `Creature_MergeSectorArray(ship, ship_array, part_array, scale, angle_a, angle_b, ...)`** merges one part's 360-entry sector array (`Body +0x508`, `m_sectors`) into one of the ship's 360-entry arrays, over an angle range (and an optional second range).
 The last argument (a stack byte) selects the combine rule: **0 = per-sector maximum, non-zero = per-sector sum**.
 
 **Which sensors use which rule (read from the call sites):**
@@ -32,7 +32,7 @@ the loader. **Applied to `structures.md` (marked indirect): `+0xd4` crew capacit
 It also bears on the roadmap's "functional crew-requirement system": the totals (`+0x17ec` present, `+0x17f0` capacity, `+0x17f4` needed) already exist per ship; what consumes them was not looked for.
 
 ## Live-test recipe
-* Sensors: two radars on one ship, then one, and read the radar sector range in the ship readout; a breakpoint on the helper `FUN_140061260` shows the last argument (0 = max, non-zero = sum) per call.
+* Sensors: two radars on one ship, then one, and read the radar sector range in the ship readout; a breakpoint on the helper `Creature_MergeSectorArray` shows the last argument (0 = max, non-zero = sum) per call.
 * Crew: a breakpoint in the stats loop at `0x140072200`-`0x140072614` and a read of ship `+0x17ec`/`+0x17f0`/`+0x17f4` with a crewed and an uncrewed module.
 
 ## Update 2026-10-26: the detection function is STRATEGIC-MAP fleet vs fleet (ds3-sensors report; function head, callers and gate disassembly re-read by the curator) [code]

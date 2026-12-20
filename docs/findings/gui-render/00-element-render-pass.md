@@ -32,7 +32,7 @@ in the program was modified.
 | `0x1402fa100` | `Gui_FlushDrawList` (0x72 B) | disassembly | deferred draw list flush |
 | `0x140168410` | `TextGrid_LayoutProjected` (0x3da B) | `decompile_function` | grid gate, colour, `+0x91c/+0x91d/+0x91e` |
 | `0x14016da50` | `TextGrid_DrawCells` (0x383 B) | `decompile_function` | submit via `DAT_1439e8228 +0x2e0` |
-| `0x140168c00` | `Body_DrawTextGrids` (0x55f B) | not decompiled; call/offset evidence only | see "not read" |
+| `0x140168c00` | `Slider_DrawTextGrids` (0x55f B) | not decompiled; call/offset evidence only | see "not read" |
 | `0x1402566c0` | `Gui_SetScreenShade` (0x72 B) | disassembly | mode + node link + 6 scalars |
 | `0x1401ca120` | `Gui_CreateBlackOverlay` (0x1c1 B) | `decompile_function` | full-screen `"BLACK"` mesh body, stage/colour/opacity/logic |
 | `0x1402130b0`, `0x140213fc0` | `Gui_BlackoutOverlay_BeginClear` / `_BeginOpaque` | `decompile_function` + xref list (35 sites) | event-armed fade singleton `DAT_143a13b08` |
@@ -53,7 +53,7 @@ symptom is usually one of them failing while the other still works:
 |---|---|---|---|---|
 | **P1** | body/sprite pass | `0x14030b9c0` loop in `VideoTask_RenderMapScene` | each body's **first sprite** (`body+0x8b8`) through `Hud_DrawSpriteAt`, or its mesh through vtable `+0x248` | the global body list `0x143a51280`, count `0x143a51154` |
 | **P2** | element content pass | vtable slot `+0x350` → `Gui_DrawElement` `0x14012e7e0` → `Gui_RenderElementPass` `0x14014f370` | the **per-identifier content**: clock, alert hints, loot bar, map chart text, map marks, missile widgets, radar scopes, radio panels, fuel readouts | whoever calls the element's draw virtual (panels call it as their base draw, e.g. `Panel_Draw` `0x140167310`, `Slider_Draw` `0x140167cc0`, `Gui_Draw` `0x140166420`) |
-| **P3** | text-grid pass | `TextGrid_LayoutProjected` `0x140168410` / `Body_DrawTextGrids` `0x140168c00` | the `Distortion`/`TextGrid` nine-slice behind buttons (`element+0xb78`) | the same element draw virtual (`+0x2c8`) |
+| **P3** | text-grid pass | `TextGrid_LayoutProjected` `0x140168410` / `Slider_DrawTextGrids` `0x140168c00` | the `Distortion`/`TextGrid` nine-slice behind buttons (`element+0xb78`) | the same element draw virtual (`+0x2c8`) |
 
 `Gui_RenderElementPass` is therefore **not** a generic "draw this element's sprites" routine.
 It is a ~70-branch `name == "..."` switch that draws *vanilla map-HUD content*. This single
@@ -174,7 +174,7 @@ Consequences that cause visible symptoms:
 * `Body_GetInheritedLightShift` `0x140033ac0` multiplies `+0x8f8` up the `master` chain:
   `f = param * this->+0x8f8; while (node=node->+0x88, (node->+0x28 & 0xf)==0xf) f *= node->+0x8f8`.
   It reads **no global**: there is no ambient/light term here [code]. Halving `+0x8f8`
-  (`MapModeProps_HalveFloat8f8` `0x14015f6f0`) therefore halves the alpha of the element
+  (`Gui_HalveOpacityOnce` `0x14015f6f0`) therefore halves the alpha of the element
   *and all its descendants*, which is the "opacity halving" symptom.
 
 ### G3 — layer/filter selection inside the stage loops
@@ -720,7 +720,7 @@ Uncertain / not read:
 
 * `body+0x8f4`'s name (the draw-own-geometry flag at `0x14030baaf`). The doc's `+0x8ec`
   "meshRender" is a different byte; do not conflate them.
-* `Body_DrawTextGrids` `0x140168c00` was not decompiled (0x55f B); its gates are assumed to
+* `Slider_DrawTextGrids` `0x140168c00` was not decompiled (0x55f B); its gates are assumed to
   mirror `TextGrid_LayoutProjected` on the strength of the shared `+0xb78`/`+0x98c` fields.
 * Which vector is passed as the loop-1 filter and who fills it — not read. The test itself
   is confirmed; the producer is not.
@@ -763,7 +763,7 @@ Recorded only; nothing was applied.
    `Gui_BlackoutOverlay_Begin*` sites — the missing link between a named event
    (take-off / missile hit / landing) and the frame-wide change.
 4. The semantics of the six mode-2 scalars.
-5. `Body_DrawTextGrids`' own gates (only `TextGrid_LayoutProjected` was read).
+5. `Slider_DrawTextGrids`' own gates (only `TextGrid_LayoutProjected` was read).
 6. Whether any event passes a non-black colour to `Gui_CreateBlackOverlay` through a
    register computed earlier than the immediate scan could see (all immediates read were
    `0xff000000`).

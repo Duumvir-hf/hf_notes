@@ -217,7 +217,7 @@ constraint.
 ### What does not work, and why
 
 * **A `Distortion` state mesh laid out from a faked body.** `Media_FindByNameAndApply`
-  (`0x140170270`) is `CopyNameIntoMedia?(media, 0xb, name)` followed by the found object's vtable
+  (`0x140170270`) is `ResManager_FindRecord(media, 0xb, name)` followed by the found object's vtable
   `+8`; the function itself decompiles as `void`, and what that virtual returns for a `Distortion`
   was never established. A pointer obtained that way and written to body `+0xb78` is not known to be
   a `TextGrid`, and `TextGrid_LayoutProjected` then lays out whatever it is — in `hf-ccu` it produced
@@ -244,7 +244,7 @@ of one sheet in `Media/Tex_Extra`.
 If the mesh is used instead, these are the constraints — and the first one is a trap:
 
 * **Resolving the mesh.** `Media_FindByNameAndApply` (`0x140170270`) is *not* a resolver that hands
-  back the built `TextGrid`: it is `CopyNameIntoMedia?(media, 0xb, name)` plus the found object's
+  back the built `TextGrid`: it is `ResManager_FindRecord(media, 0xb, name)` plus the found object's
   vtable `+8`, it decompiles as `void`, and what that virtual returns for a `Distortion` was never
   established. `Gui_ResolveMediaName` (`0x14016bc70`) is the function that stores a handle at
   `+0xb78`; anything else written there is unverified.
@@ -353,11 +353,11 @@ Gui_ResolveMediaName(element, name)                     0x14016bc70
     on a mismatch: handle = Media_FindByNameAndApply(Media_res, name); element->mediaHandle (+0xb78) = handle
 
 Media_FindByNameAndApply(media, name)                   0x140170270
-    record = CopyNameIntoMedia?(media, 0xb, name)        0x140178950   (bucket 0xb, name compare at record +0x8)
+    record = ResManager_FindRecord(media, 0xb, name)        0x140178950   (bucket 0xb, name compare at record +0x8)
     if (record) return record->vtable[+8](record, media) ; the "create object" slot
 ```
 
-`CopyNameIntoMedia?` returns the resource **descriptor**; slot `+8` of that descriptor's vtable
+`ResManager_FindRecord` returns the resource **descriptor**; slot `+8` of that descriptor's vtable
 creates and returns the live object. For a `Distortion` block the descriptor's vtable is
 `0x140366d00` (set in `TextGrid_ParseResourceBlock` `0x1401794b0`, which allocates the 0x158-byte
 descriptor and parses `rect` into `+0x120..+0x13c` and `mesh` into `+0x140` / `+0x144`), and slot
@@ -402,7 +402,7 @@ The element's own draw chain never looks at the state. The mesh is drawn by **vt
 | vtable | slot `+0x2c8` |
 |---|---|
 | GUI `0x140360ed8` | `TextGrid_LayoutProjected` `0x140168410` |
-| Body `0x1403615c8` | `Body_DrawTextGrids` `0x140168c00` |
+| Body `0x1403615c8` | `Slider_DrawTextGrids` `0x140168c00` |
 
 Both do the same job on `element->mediaHandle` (`+0xb78`):
 
@@ -417,7 +417,7 @@ TextGrid_DrawCells(grid, origin.x, origin.y)          0x14016da50
 
 `TextGrid_LayoutProjected` builds the cell colour from the element's own colour
 **`+0xb80` / `+0xb84` / `+0xb88`** (three floats) and its accumulated opacity `+0x98c`;
-`Body_DrawTextGrids` uses plain white with the same opacity. `TextGrid_DrawCells` copies each
+`Slider_DrawTextGrids` uses plain white with the same opacity. `TextGrid_DrawCells` copies each
 cell's 0x58-byte layout into the four corners of a quad and submits it through
 `(*DAT_1439e8228->vtable[+0x2e0])(DAT_1439e8228, quad)` — the same submit slot
 `Hud_DrawSpriteAt` uses, but on the grid's own HGE object.

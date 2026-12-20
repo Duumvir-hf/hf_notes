@@ -355,7 +355,7 @@ inputs is ESC state:
 | `CAMPAIGN_MAP` | `0x147fc6fd0` `IS_IN_CAMPAIGN?` | which renderer runs (`VideoTask_Dispatch` `0x140300c20`) | no, stays set |
 | `MAP_DIALOGUE` | `0x147fc6fd2` `BOOL_147fc6fd2` | level-mode flag; single writer `Level_ResetGlobalState` | no |
 | `IN_COMBAT` | `0x147fc6fb7` `IS_IN_ARCADE_BATTLE` | arcade battle (CCU names it `IN_COMBAT`) | no |
-| `MAP_DETACH` | `0x147fc6fd6` | mission-ship selection (`Escadra_DetachShips`, `addShipsToSilentStrikeGRP?`) | no |
+| `MAP_DETACH` | `0x147fc6fd6` | mission-ship selection (`Escadra_DetachShips`, `SilentStrike_UpdateMissionPanel`) | no |
 | `MAP_TARGET_TOOL` | `0x147fc6fd7` | missile launcher widget armed (`Hud_DrawMissileRangeIndicator`) | no |
 | `SCENE_FLAGS[2]` | `0x143a11902` | zeroed at the start of the map tick (`0x140229ac6`), read later in `renderStuffToMap?` (`0x14022a0b7`): a per-tick latch | no |
 | `ACTIVE_DIALOG` | `0x143a13e08` | the element holding **input capture / drag** (`Gui_SetActiveElement` `0x14025f1f0`, `Gui_ClearActiveElement` `0x14024c660`; the only callers are `GuiElement_HandleMouseButton` `0x14012d370`, which requires `+0xca2`, and `createCompassTools?`) | not set by `Gui_BuildQuitMenu`, which never writes `0x143a13e08` |

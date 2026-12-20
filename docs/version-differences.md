@@ -21,18 +21,18 @@ they are not independent evidence. The ~875 hand names and the data types are th
 | 1.151 name @ address | 1.163 function | Score | What it confirms in our notes |
 |---|---|---|---|
 | `CheckMapMotionEncounter` @ `0x1400e6e00` | `0x1400ec440` | 0.857 | `FUN_1400ec440` = do two map objects come within 1.0 during the next step (`findings/map-air-groups.md`, engagements) [tool + code, we decompiled it] |
-| `handleMissileIntercepts` @ `0x1400eba90` | `0x1400f11b0` | 0.868 | the map-level shooting parent `FUN_1400f11b0` (`findings/map-air-groups.md`) [tool] |
-| `runMissileandAircraftIntercept?` @ `0x14010b4d0` | `0x140111110` | 0.848 | the function that prints `MISSILE_INTECEPTED` and downs up to 3 crafts per pass (`findings/map-air-groups.md`) [tool] |
+| `handleMissileIntercepts` @ `0x1400eba90` | `0x1400f11b0` | 0.868 | the map-level shooting parent `Missile_HandleImpact` (`findings/map-air-groups.md`) [tool] |
+| `Map_ResolveMissileAndAircraftIntercepts` @ `0x14010b4d0` | `0x140111110` | 0.848 | the function that prints `MISSILE_INTECEPTED` and downs up to 3 crafts per pass (`findings/map-air-groups.md`) [tool] |
 | `UpdateStrategicFleet` @ `0x14010c3a0` | `0x140111ff0` | 0.762 | the fleet update `FUN_140111ff0`: refuel, cooldown countdown, consumer call, engagement trigger [tool, low score] |
-| `selectMissileType` @ `0x140251950` | `0x140273640` | 0.890 | the map missile panel `FUN_140273640` with the four `MAPMODE_MISSILE_SW` switches [tool]; also the name used inside `FUN_140214c40` |
-| `initProfileMissiles?` @ `0x1400e7890` | `0x1400eced0` | 0.722 | the map launch consumer `FUN_1400eced0` (the 1.163 program already carries this name) [tool, low score; verified by decompiling in 1.163] |
+| `selectMissileType` @ `0x140251950` | `0x140273640` | 0.890 | the map missile panel `FUN_140273640` with the four `MAPMODE_MISSILE_SW` switches [tool]; also the name used inside `Map_CheckNuclearEscalation` |
+| `initProfileMissiles?` @ `0x1400e7890` | `0x1400eced0` | 0.722 | the map launch consumer `Fleet_LaunchQueuedMissile` (the 1.163 program already carries this name) [tool, low score; verified by decompiling in 1.163] |
 | `SetupStrategicMissileBattle` @ `0x1402aa830` | `0x1402d45c0` | 0.752 | state 1 of `SCR_MISSILE`: spawns defenders and the missiles from B[0] [tool, low score] |
 | `CopyObject` @ `0x1401af8c0` | `0x1401bfd00` | 0.907 | the copy routine used for the class-size table in `structures.md` [tool] |
 | `DynNewSerializable` @ `0x1401e8000` | `0x1402024e0` | 0.916 | the default-construction factory (Ghidra still calls it `Panel::Constructor` in 1.163) [tool] |
 | `GetStats` family: `GetLaunchedRange` `0x1400462f0`, `GetLaunchedSpeed` `0x140046350`, `GetLaunchedSpeed2` `0x140046320`, `GetLaunchedHealth` `0x1400462c0`, `GetMissileAgility` `0x1400464f0`, `GetMissileAp` `0x140046520`, `GetMissileExplosive` `0x140046550`, `GetMissileFuzeType` `0x140046580`, `GetMissileRadarCone` `0x1400465b0` | not looked up | - | names the stats-record fields in `structures.md` (+0x158 launched_speed, +0x15c speed2, +0x160 range, +0x168 explosive, ...) [guess until opened] |
-| `Creature::add_fuel` @ `0x14005ea20` | not looked up | - | a ship-level add-fuel; 1.163 notes use `FUN_1400ea980` for the fleet-level one [guess] |
+| `Creature::add_fuel` @ `0x14005ea20` | not looked up | - | a ship-level add-fuel; 1.163 notes use `Escadra_DistributeFuel` for the fleet-level one [guess] |
 | `renderMissilesOnMap` @ `0x1400e4360`, `traverseEscadraMissiles?` @ `0x1400e3860` | `0x1400e99d0`, `0x1400e8ee0` | 0.923, 0.714 | where the profile's map-object list is walked [tool] |
-| `handleRefuelingNoises?` @ `0x1400f9190` | `0x1400fe8b0` | 0.894 | the `+0x468` refuel-animation function `FUN_1400fe8b0` in `mods/refuel.md`, sounds `refueling_start/loop/stop` [tool] |
+| `handleRefuelingNoises?` @ `0x1400f9190` | `0x1400fe8b0` | 0.894 | the `+0x468` refuel-animation function `Sound_UpdateRefuelingLoop` in `mods/refuel.md`, sounds `refueling_start/loop/stop` [tool] |
 | `setupHGEFunctionPointers` @ `0x1402bf650`, `CreateHGE` @ `0x1401730b0` | `0x1402eab80`, `0x14017ecc0` | 0.999, 0.990 | the HGE interface table setup in `engine-hge.md` [tool, high] |
 
 ## Body remap, 1.151 to 1.163
@@ -121,8 +121,8 @@ The two versions of `FireGun` use the same fields in the same roles, so each fie
 | stats lookup | `part_index` `0x188` | `0x188` |
 
 * So in this zone the shift is **+0x14**, not +0xc. (An earlier first-pass guess of +0xc was wrong.)
-* **Discrepancy with `structures.md` (resolved below):** the notes said `+0x848` = `m_mdl_covered` and `+0x858` = `m_weapon_ammo_amount`. The code supports the first half: `FUN_14001c4a0`
-  (`UpdateEngineCovered`) clears and sets 1.0 at `+0x848`, and the AA launch `FUN_14002e590` (and the Zenith launch `LaunchZenithAtOwnerTarget` (`FUN_14002ff60`)) returns 0 unless `+0x848 == 0.0`, so `+0x848` really is the "engine cone blocked / launch
+* **Discrepancy with `structures.md` (resolved below):** the notes said `+0x848` = `m_mdl_covered` and `+0x858` = `m_weapon_ammo_amount`. The code supports the first half: `Body_UpdateEngineCovered`
+  (`UpdateEngineCovered`) clears and sets 1.0 at `+0x848`, and the AA launch `AirDefense_FireInterceptorFromOwner` (and the Zenith launch `LaunchZenithAtOwnerTarget` (`FUN_14002ff60`)) returns 0 unless `+0x848 == 0.0`, so `+0x848` really is the "engine cone blocked / launch
   blocked" flag. But `FireGun` decrements `+0x860`, not `+0x858`; the resolution below shows `+0x858` is the reserve count and `+0x860` the loaded rounds. The 1.151 field *names* `mdl_covered` / `mdl_turbine` are also swapped relative to what 1.163's `UpdateEngineCovered`
   writes (`+0x848` = 1.151 `0x834` `mdl_turbine`; the thing `FireGun` passes on is `+0x850`). Do not trust 1.151's name for that pair.
 * The 1.151 names `fFireCharge` (`0x854`), `fFireRateTimer` (`0x860`), `fFireDelay` (`0x864`), `bFireStatus` (`0x868`) do not match how `FireGun` uses the fields (`0x860` is a byte flag, `0x858` and
@@ -131,9 +131,9 @@ The two versions of `FireGun` use the same fields in the same roles, so each fie
   1.163's `FireGun` has no sector check. Useful evidence for `mods/elevation.md` ("gun arc blocking restored by qol") and for the roadmap item about turret blocking.
 * 1.151's `FireGun` also carries two logdot comments worth keeping: `FireShell` is the call that actually fires; and the rate cooldown store is required for guns to fire at all.
 
-**Save keys of the whole block (static, 1.163, matched in `bodySecondaryInit`):** `+0x84c` `m_weapon_type`, `+0x850` `m_weapon_ammo` (the ammo index), `+0x854` `m_weapon_ammo_extra`, `+0x858` `m_weapon_ammo_amount`, `+0x85c` `m_weapon_ammo_extra_amount`, `+0x877` `m_rescue_explosive` (bool). The runtime fields `+0x860`..`+0x874` have no save key. So in this block the saved fields shift by **+0xc** and the `FireGun` runtime fields by +0x14; the single 1.151 counter was split into a saved reserve and a runtime loaded count.
+**Save keys of the whole block (static, 1.163, matched in `Body_DeserializeHeaderProperty`):** `+0x84c` `m_weapon_type`, `+0x850` `m_weapon_ammo` (the ammo index), `+0x854` `m_weapon_ammo_extra`, `+0x858` `m_weapon_ammo_amount`, `+0x85c` `m_weapon_ammo_extra_amount`, `+0x877` `m_rescue_explosive` (bool). The runtime fields `+0x860`..`+0x874` have no save key. So in this block the saved fields shift by **+0xc** and the `FireGun` runtime fields by +0x14; the single 1.151 counter was split into a saved reserve and a runtime loaded count.
 
-**Resolution of the `+0x858` question (static, 1.163):** both are right. `+0x858` is the **reserve** (int), loaded from the save key `m_weapon_ammo_amount` (20 characters, matched in `bodySecondaryInit` at `0x140026d58`-`0x140026d73`); `+0x860` is the **loaded rounds** (float) that `FireGun` decrements. The per-frame update `FUN_140054fb0` moves rounds reserve to loaded one reload step at a time (timer `+0x864`, step size `+0x868`; magazine size and reload time are stats `+0x148` and `+0x14c`). `+0x854` is parsed from a 19-character key starting `m_weapon_ammo_ex`. The earlier pairing with 1.151 `ammoIndex` for `+0x858` was wrong. Not run in game.
+**Resolution of the `+0x858` question (static, 1.163):** both are right. `+0x858` is the **reserve** (int), loaded from the save key `m_weapon_ammo_amount` (20 characters, matched in `bodySecondaryInit` at `0x140026d58`-`0x140026d73`); `+0x860` is the **loaded rounds** (float) that `FireGun` decrements. The per-frame update `Part_Tick` moves rounds reserve to loaded one reload step at a time (timer `+0x864`, step size `+0x868`; magazine size and reload time are stats `+0x148` and `+0x14c`). `+0x854` is parsed from a 19-character key starting `m_weapon_ammo_ex`. The earlier pairing with 1.151 `ammoIndex` for `+0x858` was wrong. Not run in game.
 
 ### Unresolved parts of the Body remap
 1. The bool cluster `0x86a..0x87c` (rescue flags, `isCrtScreen`, `repairType`): the 1.163 copy routine copies single bytes at `0x877..0x87b`, the 1.151 one at `0x878..0x87c`; the shift there is about 0
@@ -148,7 +148,7 @@ its vectors moved in 1.163.
 | Vector | 1.151 (Ghidra name, offset) | 1.163 offset | Evidence |
 |---|---|---|---|
 | Escadras (fleets): begin/end | `escadras` `+0x1b0`/`+0x1b8` | `+0x1f8`/`+0x200` | `structures.md` already lists the friendly-fleet list at `+0x1f8/+0x200` [notes] |
-| Missiles (map missiles): begin/end | `Missiles`/`MissileEnd` `+0x1e0`/`+0x1e8` | `+0x228`/`+0x230` | the map-launch consumer `FUN_1400eced0` pushes the new Missile at `+0x228` (end `+0x230`, cap `+0x238`) [code]; `structures.md` already says "missiles +0x228/+0x230" |
+| Missiles (map missiles): begin/end | `Missiles`/`MissileEnd` `+0x1e0`/`+0x1e8` | `+0x228`/`+0x230` | the map-launch consumer `Fleet_LaunchQueuedMissile` pushes the new Missile at `+0x228` (end `+0x230`, cap `+0x238`) [code]; `structures.md` already says "missiles +0x228/+0x230" |
 | MapCrafts (map aircraft groups): begin/end | `mapCrafts` `+0x228`/`+0x230` | `+0x270`/`+0x278` | 1.163 `CreateMapAircraftGroup` (`0x14010f8e0`) pushes the new group at `+0x270` (end `+0x278`, cap `+0x280`) [code] |
 | `explosions`, `designs`, `items`, ... | `+0x1f0`, `+0x210`, `+0x278` | +0x48 presumably | [guess] |
 
@@ -263,7 +263,7 @@ Reading the list by theme (names only; contents not yet opened except where mark
 * **Level scripts:** one label per scenario inside the giant scenario function: `SomethingWithLevelSerias_SCR_MAP` (`0x140290a60`), `..._SCR_MISSILE` (`0x14029ebaf`), `..._SCR_BOMBERS`
   (`0x14029f2ed`), `..._SCR_CRAFTS_VS_MISSILE` (`0x14029f112`), `..._SCR_CRAFTS_VS_CRAFTS` (`0x14029f89e`), `..._SCR_COMBAT` (`0x14029d3df`), `..._SCR_CITY_GENERATED`, `..._SCR_EDITOR`,
   `..._SCR_EDITOR_EXTENDED`, `..._SCR_HALL`, `..._SCR_INTERMEDIA_01..03`, `..._SCR_RUINS`, `..._SCR_REINFORCE`, `..._SCR_PRESELECT`, `..._SCR_CREDITS`, `..._SCR_BUILDER`, `..._SCR_LEVEL_EDIT`,
-  `..._SCR_EMPTYWORLD`, `..._SCR_COMBAT_TEST`, plus `case_01..10` blocks. The parent function `Screen_UpdateLevelSeria` is at `0x140289850`; our `FUN_1402ac970` is very likely its 1.163 version
+  `..._SCR_EMPTYWORLD`, `..._SCR_COMBAT_TEST`, plus `case_01..10` blocks. The parent function `Screen_UpdateLevelSeria` is at `0x140289850`; our `Scene_UpdateLevelScript` is very likely its 1.163 version
   (address trend: other functions moved by +0x21000 to +0x23000 in this range) [guess]. This gives the **scenario map for `CraftsVsMissile` / `CraftsVsCrafts` / `Bombers`**, which `open-questions.md` lists as unread.
 * **Creature logic split:** `creatureLogic` plus named pieces (`_shipExitLever`, `_spawn_despawn_w_SFX`, `_recoilRelated`, `_keepCreatureInViewport`, `_lessThan9BulletsThing`, `_selectTargetAndMoveAround`, `_landing_related?`).
 * **Editor and shipworks:** `DefineEditorParts`, `loadShipworks?`, `DrawShipworksScreen`, `saveEditorDesigns?`, `memcmp_editor`, `EDITORCPP`, `ammoSelectButtonPress?` (relevant to the elevation mod and to the tooling roadmap).

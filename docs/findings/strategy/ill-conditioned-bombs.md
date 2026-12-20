@@ -20,7 +20,7 @@ tutorial flags. [game]
   writes `0` or `0x3f800000` (1.0).
   The save prints whole floats as integers.
 * The defaults are hardcoded in `Profile_InitDefaults` (Ghidra's wrong name
-  `saveEventsToProfile?`, `0x1402a37c0`): `XOR R13D,R13D` at `0x1402a382c`, then
+  `Profile_ResetForNewGame`, `0x1402a37c0`): `XOR R13D,R13D` at `0x1402a382c`, then
   `CreateTriggerBlank(map,"ILL-CONDITIONED_BOMBS")` and `[cell] = 0` at
   `0x1402a5b13..0x1402a5b36`.
   Every profile gets the line whether the event is used or not.

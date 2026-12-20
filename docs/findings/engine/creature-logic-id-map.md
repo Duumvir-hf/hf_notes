@@ -17,7 +17,7 @@ Tag **[V]** (jump and byte tables read from the image). `creatureLogic` is vtabl
 | 140 | `0x14003447b` | **laser-guided shell** (`_LG`): steers to owner's aim line, 0.4 rad/tick cap; weapons-index.md s5.4 |
 | 150 | `0x140033e0b` | not read |
 | 160 | `0x14003409f` | **proximity shell** (`_PROXY`): 150 range, 36 deg cone, 5..15 fragments; weapons-index.md s5.5 |
-| 190 | `0x1400342a1` | **rocket-burst bomblet** (made by `FUN_14001c890`); weapons-index.md s5.6 |
+| 190 | `0x1400342a1` | **rocket-burst bomblet** (made by `Cluster_SpawnRocketBomblets`); weapons-index.md s5.6 |
 | 200 | `0x140035652` | **Hull stabiliser** (`MDL_ENGINE_01`–`05`). Uses `Stats.m_mdl_at` to scale and cap torque; see [engine logic](../physics/hull-stabiliser-engine-logic.md). |
 | 210 | `0x1400357d6` | **Escape pod** (`MDL_EVAC`). Attitude/velocity controller; leaving the level bounds triggers teardown. |
 | 400 | `0x140038767` | **Landing legs** (`MDL_LEG_01`–`04`). Direct branch at `0x140033c28`; the motor block is gated by the landing/arcade flags. |

@@ -27,7 +27,7 @@ User actions: opened the ship editor, hovered palette widgets, picked and held p
 | `0x1403c0e60`..`67` (a 10.0f timer and neighbours) and `0x143a1197c`..`7f` (a timer 0..9.8) also change by themselves | log | [game] |
 | `0x143a11963` is `VideoTask`'s skip-one-frame flag and toggles on screen transitions | decompile + log | [code] |
 | `0x143a11984` is `VideoTask`'s lighting index, nonzero only on the arcade-battle branch (`IS_IN_ARCADE_BATTLE` `0x147fc6fb7` or `0x147fc6f82`); it went 0 -> 6 at 50.97 s and 6 -> 0 at 75.80 s, bracketing the WASD keys, so **TEST drive runs the arcade-battle renderer branch** | decompile + log | [code]+[game] |
-| `0x143a11964` became 1 on entering the editor (2 for the editor-from-menu case in `FUN_1400beea0`) | decompile + log | [code]+[game] |
+| `0x143a11964` became 1 on entering the editor (2 for the editor-from-menu case in `Scene_InitializeForMode`) | decompile + log | [code]+[game] |
 | `0x147fc6fc4` stepped `0, 8, 9, 2, 1, 2, 3, 4, 0x64, 2, 0, 8->9` | log | [game], meaning unknown |
 | `0x1403bd078` cycled 1..4 about every 0.25 s while LMB was held in TEST | log | [game], meaning unknown |
 | `0x1403bd00c` flips at screen changes; `IS_IN_CAMPAIGN?` is `0x147fc6fd0` | log + symbol | [game]/[code] |

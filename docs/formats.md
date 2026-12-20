@@ -6,7 +6,7 @@ Tags: legend in `README.md`.
 * Nested nodes `header=number` + `{` ... `}`; braces alone on their own line; **never indent** (breaks the file). Defaults are omitted.
 * A node holds `attr=value` pairs, nested nodes, or (meshes) bare floats. Repeated `attr=value` lines form an array (e.g. 360 `m_sectors` = one per degree).
 * The numeric header is the class code (`m_code`): 15 Body, 31 Frame, 47 Creature, 7 Node, 199 location, 327 escadra, 515 intel (see `structures.md`).
-* Serializer `FUN_14004f010`, Body field loader `FUN_140025240`.
+* Serializer `Body_SerializeHeader`, Body field loader `Body_DeserializeHeaderProperty`.
 
 ## Check the game's own data files before guessing [guide]
 The game folder (`<game dir>`, for example the Steam `steamapps/common/HighFleet` folder) is ground truth for anything that is data and not code. Before reasoning from the decompilation or from probe logs, grep the `.seria` files there:

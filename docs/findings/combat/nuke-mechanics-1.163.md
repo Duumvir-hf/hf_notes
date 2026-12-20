@@ -55,7 +55,7 @@ This naming collision is the root of the confusion.
 | field | location | who writes it | clamp | who reads it |
 |---|---|---|---|---|
 | `m_missile_explosive` | `Stats+0x168` | `OL.seria` loader (`atof`) | none in the loader | `Part_GetExplosive` `0x140048870`, and direct comparisons at 1e5 |
-| `m_explosive` | `Body+0x2dc` | save/ship loader `bodySecondaryInit` `0x14002694d`; Shipworks `ED_PROP_EXPLOSIVE` commit `0x14015c106` | **none** | `Body_Explode` / `Body_DieExplode` |
+| `m_explosive` | `Body+0x2dc` | save/ship loader `Body_DeserializeHeaderProperty` `0x14002694d`; Shipworks `ED_PROP_EXPLOSIVE` commit `0x14015c106` | **none** | `Body_Explode` / `Body_DieExplode` |
 | `m_explosive` | `Missile+0x2f0` (strategic map missile) | `initProfileMissiles?` `0x1400ed1f9` | none | `handleMissileIntercepts` and the map mover |
 
 The strategic `Missile+0x2f0` is registered under the property name
@@ -236,7 +236,7 @@ unconditional fleet wipe.
 The vanilla editor exposes a text row **`ED_PROP_EXPLOSIVE`**, caption
 `"EXPLOSIVE"`, built by `somethingShipworks?` `0x1400c7400` [code]. The row
 displays `Body+0x2dc` (`0x14014dbee`) and the text-commit dispatcher
-`rep_14014f300_New` `0x14015a600` compares the 17-byte name at
+`Shipworks_CommitPropertyEdit` `0x14015a600` compares the 17-byte name at
 `0x14015c088..0x14015c0b3` and executes:
 
 ```asm

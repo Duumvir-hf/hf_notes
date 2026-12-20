@@ -787,6 +787,55 @@ the stage-`0x3e` block after the flush at `0x14030d935`, before the loop resumes
 `0x14030d727` for layers `0x3f..0x45`. CCU v0.4.9 hooks `0x14030d620` and submits before
 its original flush so shelling visuals receive both passes.
 
+## 4. Pixel snapping and map-mode control alignment
+
+`Sprite_PrepareRenderQuad` (`0x1402e02c0`) floors a GUI sprite's final screen point to whole
+pixels when all of these hold: the `snapPixels` argument is true (the HUD marker loop passes
+true), `Sprite.snapPixels` is nonzero (default `1` from `Sprite_InitDefaultFields`
+`0x1402dfc60`), the effective sprite scale is exactly `1.0` on both axes, and the angle is a
+multiple of π/2. The floor happens **after** adding `Sprite.position` (`+0x58/+0x5c`) to the
+body's projected `screenPos` (`+0x95c/+0x960`).
+
+`MAPMODE_FLEET` rests at screen `(1505.5, 540.0)` in the 1920×1080 frame (panel `base` at
+`+0x488/+0x48c` is `(545.5, 0)`, plus screen half extents `(960, 540)`). Its own art sprites are
+unit-scale at integer local offsets, so they snap on the grid
+
+```text
+panel_snapped_delta = (floor(panel_offset_x + 0.5), floor(panel_offset_y))
+panel_offset        = live position (+0x128/+0x12c) - base (+0x488/+0x48c)
+```
+
+Two cases matter for mod controls parented to `MAPMODE_FLEET`:
+
+* **Unscaled, unrotated sprites** (the CCU `АРТ.УДАР` button, `button_artillery`) are snapped
+  independently. Their resting screen coordinate must have the same fractional phase as the
+  panel art: X `.5`, Y `.0`. A button at Y `280.5` floors against the panel's `540.0` exactly
+  0.5 px out of phase, so as the native pan shake sweeps a fractional offset the button crosses
+  its integer-pixel boundary at a different step than the panel and visibly jitters by 1 px
+  relative to it. Put the button at `(1292.5, 280.0)`; it then renders at the same resting
+  pixel as before (floor `1292, 280`) and snaps in lockstep with the panel. This was verified
+  in game with `hf-ccu v0.5.35`.
+* **Scaled sprites** (the two CCU knobs and the shell counter icon are scale `0.5`) fail the
+  `finalScale == 1.0` snap test and are drawn at the exact fractional position, so they slide
+  subpixel against the panel's stepped art. Do not rely on a fractional phase alone. At the
+  render seam (`0x14030d620`, before layer `0x43` is drawn) compute the panel correction
+
+  ```text
+  correction_x = floor(panel_offset_x + 0.5) - panel_offset_x
+  correction_y = floor(panel_offset_y)        - panel_offset_y
+  ```
+
+  and add it to the child body's local position (knobs; both sprites share the body) or to the
+  sprite offset (counter icon, keeping its resting screen point an integer such as `(1482, 297)`
+  via `COUNTER_ICON_OFFSET = [67.5, -1.0]`). The sprite's final screen point is then
+  `rest_integer + panel_snapped_delta`, matching the panel art's integer steps. The native
+  `Gui_ApplyMapModePanelShake` pass still owns the panel position; CCU only adjusts its own
+  scaled children by the subpixel correction.
+
+This is the same reason native unscaled children on the same panel stay visually glued to the
+panel art while a half-pixel-off or scaled custom control appears to jitter only during pan
+shake.
+
 ## Unknowns
 
 * The shake is **[code]** only. No play test has compared a shaken panel against a

@@ -212,17 +212,17 @@ Use this to make mod text indistinguishable from the pre-combat ammo picker labe
 counter window baked into every cell (`Media/Tex/Fnt1.png` rect `3859,3,128,64`; glyph `0` at
 `1,1,19,21`). Its cells are 55.6% fully opaque with no fully transparent pixels, so the background is
 part of the art. The other digit font, `nixies_30` (`Fnt1` rect `783,3871,256,128`, 30x54 cells, 100%
-opaque), is what `DrawShopShipworksScreen?` gives `ED_SHPWRK_CASH` at `0x1400c3eae`.
+opaque), is what `Shipworks_BuildShopScreen` gives `ED_SHPWRK_CASH` at `0x1400c3eae`.
 
 A mod that wants a counter on the strategic map should use `radio_20` and the game's own font path,
 because both style setters write the glyph sprites as well as the font's fields:
 
-* `LoadNameIntoMedia(manager, name)` `0x1401703e0` resolves the font; Ghidra types it `void`, but it
+* `ResManager_GetFont(manager, name)` `0x1401703e0` resolves the font; Ghidra types it `void`, but it
   returns the object.
 * `Font_SetGlyphParam(font, blend)` `0x14016f0c0` writes `font+0x1028` **and** `+0x168` on all 256
   glyph sprites.
 * `Font_SetColor(font, ARGB)` `0x14016f120` writes `font+0x1020` **and** re-colours all 256 glyph
-  sprites through `setSpriteFields` (`0x140172ae0`).
+  sprites through `Gfx_QuadSetColour` (`0x140172ae0`).
 * `Text_DrawRotatedLabel(font, x, y, alignment, text, outWidth, outHeight, shadow, angle)`
   `0x14016eb40` draws the string and returns its width in pixels. `alignment` is masked with 3:
   0 left, 1 right, 2 centre. `x` and `y` are the 1920x1080 frame, `y` is the top of the line.

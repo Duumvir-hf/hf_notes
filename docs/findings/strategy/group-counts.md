@@ -11,7 +11,7 @@ category (implemented in `hf_hee` v0.4.0 as the `count` field on `traders`,
 
 ## 1. Trade Convoys — count is a call argument (vanilla 30)
 
-* The convoy spawn loop is `FUN_14028fec0(RCX = profile, EDX = count)`. Inside, the
+* The convoy spawn loop is `Prologue_SpawnTradeConvoys(RCX = profile, EDX = count)`. Inside, the
   count lands in `EBP` and `[RSP+0x20]` (`0x14028ff03`/`0x14028ff05`); the loop tail
   is `INC R12D; CMP R12D, [RSP+0x20]; JL 0x140290050` (`0x140290150`-`0x140290158`),
   and `TEST EBP, EBP; JLE` (`0x140290029`) skips the loop entirely for `count <= 0`.

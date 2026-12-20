@@ -45,7 +45,7 @@ Reverse link: game `Body+0x178` is the b2Body pointer.
 b2JointEdge (jointList): `{other body +0, joint +8, prev +0x10, next +0x18}` [V].
 b2ContactEdge (contactList): `{other +0, contact +8, prev +0x10, next +0x18}` [V] (the island DFS reads them).
 
-Mass reset is `FUN_140319f80`.
+Mass reset is `b2Body_ResetMassData`.
 - It only runs real mass maths when `type > 1`, i.e. for dynamic bodies.
 - A body whose mass sums to exactly 0 is forced to mass = 1, invMass = 1.
 - Ctor default: dynamic gets mass = invMass = 1.0 before any fixture; static gets 0 and 0.
@@ -69,7 +69,7 @@ Mass reset is `FUN_140319f80`.
 | 3A | isSensor byte | [V] |
 | 40 | userData | [V] |
 
-## b2Joint base (ctor `FUN_140324750`, allocated per type by `FUN_1403247c0`)
+## b2Joint base (ctor `b2Joint_Ctor`, allocated per type by `b2Joint_Create`)
 | off | field | |
 |---|---|---|
 | 00 | vtable | [V] |
@@ -108,7 +108,7 @@ Joint sizes: 1 revolute 0x120, 2 prismatic 0x140, 3 distance 0xF0, 4 pulley 0x10
 - `frequencyHz = 0`, so the rigid 3x3 branch is used.
 - `+0x84 = 10` is a dead damping value.
 - `+0x8C = 6.0` multiplies both bodies' invMass, in the linear terms only.
-- `FUN_14031e590` is InitVelocityConstraints and `FUN_14031f030` is SolveVelocityConstraints.
+- `b2WeldJoint_InitVelocityConstraints` is InitVelocityConstraints and `b2WeldJoint_SolveVelocityConstraints` is SolveVelocityConstraints.
 - Both use the scaled `invMass` (`+0xDC/+0xE0`) for the linear velocity update and the unscaled `invI`.
 - That is inconsistent with a real rigid body: the linear and angular impulse parts no longer match, so angular momentum is not conserved across the joint. This is an inference from the code, not measured. The sim should reproduce it exactly.
 

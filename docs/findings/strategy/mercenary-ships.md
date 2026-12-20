@@ -86,7 +86,7 @@ The earlier 2026-10-30 note conflated city mercenary ships with
 
 ## 3. Named Tarkhan Ships
 
-* **New-profile cast (`saveEventsToProfile?` `0x1402a67c3`–`0x1402a6ead`):**
+* **New-profile cast (`Profile_ResetForNewGame` `0x1402a67c3`–`0x1402a6ead`):**
   Creates 16 `NPC` records. Nine have `m_tarkhan = 1` (`BOY, GIRL, HARISHID,
   HISSID, KNIGHT, SCOUT, AIRBORNE, VETERAN, OMAR`); `HARISHID` overrides
   `m_ship_first = "Gladiator"` (and starts joined in the main campaign),

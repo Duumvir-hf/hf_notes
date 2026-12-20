@@ -12,7 +12,7 @@ Run for every AI tick (`AiShip_RunDriver`) and for the strategic fleet; skipped 
 Messages `LOST_CTRL_MSG`, `NO_POWER_MSG`, `NO_FUEL_MSG`, `FUEL_MSG`, `POWER_MSG`, `DYNAMIC_MSG` are shown when the TWR, fuel or power fraction drops (thresholds 0.1 / 0.25).
 
 ## Removal: `RemoveLostAIShip` 0x14006bc10 [code]
-Called from the end of `ShipStatusCheck` only **if the ship is AI-controlled (`+0xbd4 != 0`) and `bVar9`**. It stamps `+0x17c*8 = GameClock`, shows the player-ship hit effect if the lost ship is the player's (`FUN_140079790`), moves the ship's stored per-part counters (`+0x804`, cap 30) to its other parts, in arcade battles bumps the profile counter `enigmaKey12` when the ship was damaged within 15 s, then calls the creature's vtable `+0x48` (kill) and sets `+0x640 = -1`. **A player-controlled ship (`+0xbd4 == 0`) is never removed by this path; it only gets the messages.**
+Called from the end of `ShipStatusCheck` only **if the ship is AI-controlled (`+0xbd4 != 0`) and `bVar9`**. It stamps `+0x17c*8 = GameClock`, shows the player-ship hit effect if the lost ship is the player's (`Profile_StartWaveTimerForCreature`), moves the ship's stored per-part counters (`+0x804`, cap 30) to its other parts, in arcade battles bumps the profile counter `enigmaKey12` when the ship was damaged within 15 s, then calls the creature's vtable `+0x48` (kill) and sets `+0x640 = -1`. **A player-controlled ship (`+0xbd4 == 0`) is never removed by this path; it only gets the messages.**
 
 ## How the battle ends: `battleManagerTick` 0x1402cc260 (end of the function, decompile read today) [code]
 ```

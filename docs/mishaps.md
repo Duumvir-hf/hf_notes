@@ -18,7 +18,7 @@ A running log of things that went wrong in funny, instructive or expensive ways.
 
 The test run: the user picked bombs for an LA-29 in a test fight. The game clock froze at 25.62 s, the mod's own heartbeat kept ticking, and a minute or two later Steam said **"memory shortage"** and the game died. A second run died the same way.
 
-**Why.** "Remove" is not a void function. It returns the amount it removed. The game's rocket auto-supply (`FUN_14000ceb0`, notes `carrier-plane-loadouts.md` section 10) reads that return value and pushes that many rockets onto the plane's rocket list. My "do nothing" hook was a hand-written trampoline:
+**Why.** "Remove" is not a void function. It returns the amount it removed. The game's rocket auto-supply (`AircraftLogic_Mode6_Default`, notes `carrier-plane-loadouts.md` section 10) reads that return value and pushes that many rockets onto the plane's rocket list. My "do nothing" hook was a hand-written trampoline:
 
 ```
 mov rax, 0x147fc6fb6   ; the test-flag address, loaded to compare it

@@ -35,7 +35,7 @@ the `Sprite` node field at `+0x114` is a stage or a HUD-marker id.
 | `0x1402566c0` | `Gui_SetScreenShade` | decompile | shade globals |
 | `0x140163640` / `0x1401b4490` | `Gui_DrawMotionBlurShape` / `Gui_ApplyLensDistortion` | decompile | neither is a lighting input |
 | `0x1402130b0` / `0x140213fc0` / `0x1401ca120` | `Gui_BlackoutOverlay_BeginClear` / `BeginOpaque` / `Gui_CreateBlackOverlay` | decompile + call sites | full-screen `BLACK` mesh+sprite, black only |
-| `0x14015f6f0` / `0x14016c2a0` | `MapModeProps_HalveFloat8f8` / `RestoreFloat8f8` | decompile + call sites | one-shot ×0.5 on one element's `+0x8f8` |
+| `0x14015f6f0` / `0x14016c2a0` | `Gui_HalveOpacityOnce` / `RestoreFloat8f8` | decompile + call sites | one-shot ×0.5 on one element's `+0x8f8` |
 | `0x140096140` / `0x1400961e0` | `ShaderMapPostProcessing_UploadConstants` / `_Init` | decompile | CB layout and defaults |
 | `0x14030a6b0` | `VideoTask_RenderMapScene` | disassembly windows | post-process parameter upload and pass order |
 | `0x14026af80` | `UpdateZoom` | disassembly windows | all per-frame animation of the globals below |
@@ -59,12 +59,12 @@ list.
 | element | `Sprite+0x128` opacity | per sprite | `Sprite_InitDefaultFields` 1.0, `m_opacity` | `alpha = param_10 * opacity` |
 | element | `Sprite+0x12c` ambient | per sprite | init **0.0**, `m_ambient` | added to body ambient, clamped 1.0 |
 | body | `Body+0xa14` ambient | per body | every GUI builder writes **1.0** | added to sprite ambient, clamped |
-| body | `Body+0x8f8` opacity | per body | most builders 1.0; `MapModeProps_HalveFloat8f8` ×0.5 | inherited into `+0x98c`, then alpha |
+| body | `Body+0x8f8` opacity | per body | most builders 1.0; `Gui_HalveOpacityOnce` ×0.5 | inherited into `+0x98c`, then alpha |
 | body | `Body+0x98c` cached inherited opacity | per body, per frame | `Body_UpdateRenderTransform` (`Body_GetInheritedLightShift`) | actual alpha multiplier for text/sprites/flash |
 | sprite | `Sprite+0xd4` blendMode | per sprite | init 2, `m_blend_mode` | copied to quad `+0x168` |
 | quad | `GfxQuad+0x168` blend flags | per quad | `Sprite_PrepareRenderQuad`, `Sprite_LoadByNameAndSetFields` | selects additive vs alpha, see below |
 | quad | `GfxQuad+0x16c` ambient scalar | per quad (= per shared Animation) | `Sprite_PrepareRenderQuad` at `0x1402e0739` | deferred G-buffer ambient channel only |
-| quad | corner colour (`+0x18`, `+0x70`, `+0xc8`, `+0x120` of the quad) | per quad | `setSpriteFields` from the ARGB above | the vertex colour the shaders use |
+| quad | corner colour (`+0x18`, `+0x70`, `+0xc8`, `+0x120` of the quad) | per quad | `Gfx_QuadSetColour` from the ARGB above | the vertex colour the shaders use |
 | scene | current shader `engine+0x1a0` | per batch | `D3DEngine_SubmitVertices` `0x14008325f`, `ApplyShaderAndTextures` `0x140083058` | decides whether `+0x16c` is consumed at all |
 | screen | shade `0x143a1196c/68` | global | `Gui_SetScreenShade`, `UpdateZoom` | post-process dim, whole frame |
 | screen | map-post `0x143a1198c/90`, `0x1403c0e60`, `0x143a11978`, `0x1403c0e68` | global | `Screen_UpdateLevelSeria`, `creatureLogic`, `UpdateZoom` | brightness/contrast/glitch of the whole map |
@@ -80,7 +80,7 @@ if (param_3 /* body */ != NULL) {
     if (fVar14 >= 1.0) fVar14 = 1.0
 }
 quad->field3_0x16c = fVar14           ; 0x1402e0739
-setSpriteFields(quad,
+Gfx_QuadSetColour(quad,
      ((int)(param_10 * fVar1 * 255) << 24) |   ; alpha
      ((int)(param_11[0] * 255) << 16) |        ; r  (param_11 = Sprite+0x118)
      ((int)(param_11[1] * 255) <<  8) |        ; g
@@ -231,7 +231,7 @@ color   = element+0xe50 & 0xffffff
 alpha   = clamp(element+0xe08_timer * element+0x98c, 0, 1)
 quad->blendState  = 0                    ; additive
 quad->+0x16c      = 1.0                  ; fully ambient
-setSpriteFields(quad, alpha<<24 | color)
+Gfx_QuadSetColour(quad, alpha<<24 | color)
 Gfx_QuadRenderEx(quad, element+0xe0c + element+0x95c,
                        element+0xe10 + element+0x960, 0, element+0xe54, 0)
 ```
@@ -490,7 +490,7 @@ Consequences: `XMM6 = 9000` (airborne) gives `ratio = 0` clamped, `isOffsetY = 0
 ramp through `isOffsetY` 30↔0 and `glitchPower` 10↔0, i.e. **grounded = maximum vertical roll
 + tear, airborne = clean**, with a visible ramp of a few hundred ms to seconds at each end.
 `byte 0x143a11909` suppresses the whole computation (it is read by `Input_KeyUp`,
-`Dialog_HandleAnswerKey`, `handlePauseUnpause`, `creatureLogic` and `UpdateZoom`, i.e. a
+`Dialog_HandleAnswerKey`, `Hud_DrawPauseOverlay`, `creatureLogic` and `UpdateZoom`, i.e. a
 shared "UI/pause busy" gate; its exact meaning was not resolved).
 
 Two additional writers of `glitchPower` matter for the map GUI:
@@ -608,8 +608,8 @@ Ranked by evidence strength:
    same step is applied whenever `0x1403c11cc == 1` (high zoom), so zoom state is another
    confound with an identical 10% signature.
 3. **`Body.opacity` `+0x8f8` and the inherited `+0x98c`.** Per body, not per sprite. A parent
-   body with halved opacity (`MapModeProps_HalveFloat8f8`, one-shot ×0.5 with the `+0xc7c`
-   guard, restored by `MapModeProps_RestoreFloat8f8`) dims every child, and
+   body with halved opacity (`Gui_HalveOpacityOnce`, one-shot ×0.5 with the `+0xc7c`
+   guard, restored by `Gui_RestoreOpacityOnce`) dims every child, and
    `Body_UpdateRenderTransform` caches the inherited value in `+0x98c` for the frame. Two
    elements at the same atlas alpha can therefore differ by 2× if one is under a halved parent.
 4. **Blend mode** (`Sprite+0xd4` -> quad `+0x168`): additive vs alpha changes perceived
@@ -733,7 +733,7 @@ Two corrections for existing notes:
 5. Does `0x143a11994`/`0x143a11998` reach a shader in the menu/battle scenes (they are written
    next to brightness/contrast but were not found in the map-post upload block)?
 6. The meaning of the `0x143a11909` gate: it is read by `Input_KeyUp`,
-   `Dialog_HandleAnswerKey`, `handlePauseUnpause`, `creatureLogic` and `UpdateZoom`, and
+   `Dialog_HandleAnswerKey`, `Hud_DrawPauseOverlay`, `creatureLogic` and `UpdateZoom`, and
    written by `displayTextOnCreature?` (`0x14023271d`) and `LocalFileReadAndUpdate`
    (`0x140269cd3`); "UI busy / text mode" is a guess, not established.
 7. What `Gui_RenderElementPass` does with `glitchPower` at `0x140154d23`/`0x140154d4a`

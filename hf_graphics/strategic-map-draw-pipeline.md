@@ -14,11 +14,11 @@ the map's projection, barrel warp (`ps_fisheye`) and CRT post-process (`ps_main`
 
 2. High-zoom map layers                        0x14030bc22
    MAP_ZOOM_MODE == 1 -> Map_RenderSkyLayers (0x1402fbdb0)
-   adds Gfx_WorldToScreenShaken parallax to per-ship markers and caches
+   adds Gfx_ScreenShakeOffset parallax to per-ship markers and caches
    MapShipBody.marker_screen_pos (+0xa40)
 
 3. Map overlay / labels                        0x14030cd58
-   Hud_DrawZoomViewOverlay -> handlePauseUnpause (0x140315add)
+   Hud_DrawZoomViewOverlay -> Hud_DrawPauseOverlay (0x140315add)
    - binds 0x14800ee78 / 0x14800eed8 with ShaderDefault
    - displayLables (0x14010a980): native white/cyan range circles
    - map labels, marker labels, target lines
@@ -118,7 +118,7 @@ CCU's `draw_range_ring` instead passes a world radius with `zoom_flag=1` and div
 divisor.
 
 High-zoom per-ship markers (`MAP_ZOOM_MODE == 1`) additionally add the
-`Gfx_WorldToScreenShaken` palette offset from `MapShipBody_GetAdjustedDepth`; the native
+`Gfx_ScreenShakeOffset` palette offset from `MapShipBody_GetAdjustedDepth`; the native
 `displayLables` circles intentionally omit it. If an element is attached to a city/marker,
 project the same world anchor the marker uses (`Location+0x150`).
 

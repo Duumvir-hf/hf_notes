@@ -157,7 +157,7 @@ shader's 0.9/1.2 is a sustained state, not a blink.
 | `BLACK` / `MAPMODE_SHADOW` cover the pixels | `0x1401ca120`, stage `0x45`; `pnl_shadows` stage `0x3f` | element is alive; M11 content stays above `BLACK` |
 | destroy by prefix | `Gui_DestroyElementsByName` destroys by prefix (`0x1401a9420`); `A_` hard-coded in `Gui_DestroyElementsWithPrefix`; `MISSILE_MARK` / `PRESELECT` rebuilds | never name a persistent mod element `A_*`, `MISSILE_MARK*`, `PRESELECT*` |
 | parent death kills children recursively; a hidden child (`+0x48 = 0`) is skipped by the kill | `KillAndQueueDead` `0x1402805e0` | re-show before the parent dies, or do not parent it |
-| radar-sector half latch `+0xc7c` | `MapModeProps_HalveFloat8f8` `0x14015f6f0` / `Restore` `0x14016c2a0` | at most half; restored on the next update after it is shown |
+| radar-sector half latch `+0xc7c` | `Gui_HalveOpacityOnce` `0x14015f6f0` / `Restore` `0x14016c2a0` | at most half; restored on the next update after it is shown |
 | scene dispatch does **not** swap for take-off/landing | `VideoTask_Dispatch` `0x140300c20`; only `ShipDesign_RenderPreviewFrame` uses index 1 | not the cause |
 
 The classic "visible until I open a panel" is usually the HUD-marker opacity rule or the
