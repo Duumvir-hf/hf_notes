@@ -79,3 +79,22 @@ the Ghidra change log once applied).
 ## Tooling note
 
 The Ghidra MCP `search_functions_enhanced` `name_pattern` does not do substring matching (it missed `GUI_ClickFunc` and these names). A read-only Java script iterating all functions finds them.
+
+## 1.163 skirmish/PVP branches (2026-12-19)
+
+Branch tests for the skirmish/PVP scripts and their state dispatch tables are in
+[skirmish-mode.md](skirmish-mode.md) §3-§6 (branch = `memcmp` of the current script name against
+an immediate `SCR_*` string; state = `g_sceneState` `[0x147fc6fc4]` with byte/dword jump tables
+per branch). Full 1.163 list: `SCR_EMPTY 0x1402aca5a`, `SCR_START 0x1402aca95`,
+`SCR_TITLE 0x1402acac1`, `SCR_INTERMEDIA_01 0x1402ade9c`, `_02 0x1402aec34`, `_03 0x1402b02d7`,
+`SCR_HALL 0x1402b0f40`, `SCR_PRESELECT 0x1402b1980`, `SCR_PRESELECT_SKIRMISH 0x1402b1f08`,
+`SCR_PRESELECT_SKIRMISH_PVP 0x1402b2374`, `SCR_REINFORCE 0x1402b291a`, `SCR_EDITOR 0x1402b36ec`,
+`SCR_EDITOR_SKIRMISH 0x1402b3764`, `SCR_EDITOR_EXTENDED 0x1402b38b0`, `SCR_MAP 0x1402b3a25`,
+`SCR_LEVEL_EDIT 0x1402bbc26`, `SCR_EMPTYWORLD 0x1402bbcf3`, `SCR_BUILDER 0x1402bbd41`,
+`SCR_CITY_GENERATED 0x1402bc162`, `SCR_CITY_GENERATED_SKIRMISH 0x1402bfdc0`, `SCR_RUINS 0x1402c1f4b`,
+`SCR_COMBAT 0x1402c24d9`, `SCR_COMBAT_SKIRMISH 0x1402c3c78`, `SCR_COMBAT_SKIRMISH_PVP 0x1402c44c4`,
+`SCR_COMBAT_TEST 0x1402c4848`, `SCR_MISSILE 0x1402c4baf`, `SCR_CRAFTS_VS_MISSILE 0x1402c510c`,
+`SCR_BOMBERS 0x1402c52ee`, `SCR_CRAFTS_VS_CRAFTS 0x1402c5890`, `SCR_CREDITS 0x1402c5a86`.
+`SCR_LEVEL_EDIT`/`SCR_EMPTYWORLD` are dead one-state ground-generation shells; `SCR_BUILDER` is
+the campaign Intrepid construction sequence; `SCR_COMBAT_TEST` (`Combat_test.seria`) has no
+file-name loader (legacy branch).
