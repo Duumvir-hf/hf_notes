@@ -56,3 +56,12 @@ Status: **archived review record (2026-10-26).** The local GUI_ClickFunc analysi
 ## Current guidance
 
 > Historical analysis, not a current API contract. See [current calling rules](calling-guide.md).
+
+## Update 2026-12-22: `ED_PROP_*` toggle buttons verified
+
+The seven `EDIT -> PROPERTIES` toggle buttons are now fully read in 1.163; see [editor-prop-buttons.md](editor-prop-buttons.md). Corrections to the earlier "Spasm codes" bullet above:
+
+* `ED_PROP_LEFTTHRUST` / `ED_PROP_RIGHTTHRUST` toggle `{100,102}` / `{101,103}` (remove both if either is present; append both otherwise).
+* `ED_PROP_LEG` toggles `{400,410}` and also writes `+0x7b0` (`is_leg`) 1/0, `+0x3c4` (`m_logic`) 400/0, `+0x3c8` (`m_logic_active`) 1/0; checked requires all four.
+* `ED_PROP_CANNON_01` and `ED_PROP_CANNON_02` are **identical duplicates**: both toggle `{200,210}` and OR/XOR `+0x1c0` (`m_meta`) with `0x1801`; they never touch `m_logic`. Code 210 (`0xd2`) has no handler in `Part_HandleCommand` (no side effect); the "same handler, gated" note in the old review record is wrong. `0x1801` is only read as a full mask in `Body_DieExplode` (GUN_MSG death message).
+* `ED_PROP_MISSILE` and `ED_PROP_EVAC` are **dead buttons**: the builder creates them, but no compare in `GUI_ClickFunc` or `setupPropsSecondaryMapModes` references their identifiers; clicks do nothing and checked state never updates.

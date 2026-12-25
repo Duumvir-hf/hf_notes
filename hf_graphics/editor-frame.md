@@ -56,6 +56,11 @@ The font is a stock `hgeFont` that the game restyles before every draw: the labe
 ## The editor's own `"%i %i"` readout [code]
 The two numbers at the top centre of every editor screenshot are printed in the label pass `0x1400d4380`: the format string `"%i %i"` is at `0x14035bdec` (xrefs `0x1400d473d`, `0x1400d4744`), the integers come from `CVTTSS2SI` of a vector filled by `0x140048b10` applied to the object at `[0x1403c0d40]`, and the whole block is gated by the byte `0x1403ef369` (and `[0x143a11964]` being nonzero). A neighbouring string `ED_OBJ` is at `0x14035bde4` (used at `0x1400d4516` and `0x1400d45e1`). What the numbers are (grid or cursor position) is a [guess]; see [probe-run-1.md](../docs/runs/probe-run-1.md) for the cursor investigation.
 
+### The top-centre item name label (`ITEM_UNDEF`)
+
+The big pollock_52 label at screen centre x, y=150 is drawn by the same function at `0x1400d4850..0x1400d48f5`, right after the `%i %i` block. It prints `Ammo[*(int*)0x1403ef394].item_name` (Ammo stride `0x188`, `item_name` at `+8`, table at `0x143a13be0`). Gate: GUI list `[0x1439e9388/90]` non-empty, cursor body `[0x1403c0d40]` non-null, `0x1403ef369 != 0` (inMenu), `0x143a11964 != 0`, `0x1403ef36a == 0` (constructor mode off) = **SCR_EDITOR_EXTENDED only**. `0x1403ef394` is read here and nowhere else and has no writer anywhere in 1.163 (stays 0), so the label always shows entry 0's name, `ITEM_UNDEF` (the sentinel built by `UndefAmmo` `0x140292e50`; see `findings/combat/ammo-1151-vs-1163.md` and `findings/ai/ai-tick-patch-sites.md` section 3). Presumed original role: legacy editor's "current selected item/ammo name" readout; its index setter is gone.
+
+
 ## Current guidance
 
 > Consolidated into `hf_graphics`; see [current calling rules](calling-guide.md).
