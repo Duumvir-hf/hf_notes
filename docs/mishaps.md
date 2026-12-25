@@ -2,6 +2,21 @@
 
 A running log of things that went wrong in funny, instructive or expensive ways. Newest first. Keep the entries short, true and blameless: what happened, why, and what we learned. No data here that belongs in a findings note; link to it instead.
 
+## 2026-12-13: The ray that cost 30 ms and never cast a ray
+
+**What happened.** The user reported that `hf_hitscan` still costs 2-3 frames per shot, and suggested the fix was to march the ray in 5-unit steps and refine. The mod does not march anything: it walks the flat body array (`0x143a33c90`, count `0x143a51150`, rebuilt every frame from `GlobalNode_+0x100`) and calls the shape's own `RayCast` once per fixture. The log agreed: 208 shots at **28-42 ms each** in the scan, `0 us` inside the game's damage calls.
+
+**Why.** The scan made **two `VirtualQuery` calls per live body** (`usize_at` for the array slot, then `readable(body, SCAN_EXTENT)`), a leftover of an earlier phase that had spent 3-5 ms a shot on pointer validation. On 2026-11-23 that guard was free (the same scan measured 138-517 us). On 2026-12-13 it cost **~88 us per guarded read**: 166 bodies x ~2 x 88 us = **~30 ms**, and a two-barrel trigger pull = 2-3 frames. A proposed ray-march would have multiplied the scan by thousands and made it far worse.
+
+Do **not** quote an out-of-game number for `VirtualQuery`: a benchmark in a separate process answered 70-135 us on one run, 1.25 us on the next, and 70-83 us fresh vs 153-165 us repeated on a third - the same workload every time. The in-game log is the only usable measurement, and after the fix the same 22 queries cost 141 us in one shot and 11 us in the next.
+
+**The fix** (`hf_hitscan` 1.0.2): remember the ranges `VirtualQuery` reported (`[base, end)`, thread-local, cleared once per shot) and answer every address inside one without a syscall; read the array slot directly because one extent proof already covers the whole array. The scan's summary line now prints `array / guard / filter / casts / N query` so this can never be mistaken for the ray again. **Play check 2026-12-13 15:21: 42-196 us per scan (was 28-42 ms) at the same 130-207 bodies, ~300x, user confirms no hitch.**
+
+**Lessons.**
+* A guard added when a syscall was cheap can become the entire cost of a feature months later, with no code change. Time the phases, not just the total.
+* "Rarely, at random, it is smooth" is real information, not placebo: the cost was proportional to live body count and to the address, so a shot with few bodies in flight really is cheap.
+* Validate with numbers from the log *and* a measurement of the primitive outside the game; either alone would have been arguable.
+
 ## 2026-10-25: The bombers that capsized their own carrier (hf_ally rel.11 to rel.24)
 
 **What happened.** Once bombs finally worked, the user's LA-29 planes were too eager. They were switched into the game's bomber routine the moment they were armed, so they started their bombing dive straight off the deck and hit the landing deck of the carrier they had just left. The carrier capsized.
