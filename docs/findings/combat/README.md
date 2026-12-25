@@ -13,6 +13,7 @@ CCU strategic shelling, native map shake, Combat level scaling and tactical HUD 
 - [Ammo: 1.151 versus 1.163](ammo-1151-vs-1163.md)
 - [Gun-ammo funding and refund](gun-ammo-funding-and-refund.md)
 - [Elevation rules: 1.151 versus 1.163](elevation-rules-1151-vs-1163.md)
+- [AA shell collision roll: 1.151 versus 1.163](aa-shell-collision-roll-1151-vs-1163.md) — the "57mm hitboxes shrank" report: identical polygons, new `+0x3c0` random collision-filter gate in 1.163 (51.2% of 57mm shells never hit aircraft/tactical missiles); patch sites
 
 ## Projectiles and damage
 

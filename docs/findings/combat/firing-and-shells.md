@@ -18,8 +18,11 @@ Both versions carry logdot's header comment: *"Spawns a projectile based on ammo
 * **Rocket logic:** the projectile's `logic` field is set to `ammo->caliber` and `isLogicActive = 1` (the missile guidance branch in `creatureLogic` keys on that id), `logicF2 = 1.5` is a guidance parameter, and
   `explosive = ammo->explosivePower`. So rocket speed and acceleration live partly in the ammo definition and partly in that logic branch (not in `FireShell`).
 * **1.151 only: the "special behaviour" roll:** for enemy shooters, `behavior = 1.0` is scaled to `0.5` (difficulty 0) or `0.75` (difficulty 1), and each shell gets `field218_0x3b0 = (rand < behavior * p)` with
-  `p = 0.5` for most shells, `0.8` for the 57mm and `0.2` for rockets. 1.163 no longer has the difficulty scaling; it computes a time value with `Math_MaxOfRandomSamples(n)` (n = 1, 3, 5, 6 or 8 depending on whether the owner is the
-  player and on `Profile.field_0x164`) and stores it in the projectile (`+0x3c0`, the "launch timer" field of the Body table). That is the changed AI/difficulty rule; the 1.151 flag `+0x3b0` is gone.
+  `p = 0.5` for most shells, `0.8` for the 57mm and `0.2` for rockets. `EvaluateHostilityPair` (1.151 `0x140263300`) uses it only for one rule: a body with `+0x3b0 == 0` cannot collide with category `0x8000000` (strategic missiles).
+  In 1.163 the roll is `Math_MaxOfRandomSamples(n)` (`0x1401af7b0`, max of n uniform [0,1] draws) stored at `+0x3c0` (default `-1.0`; called "launch timer" in older notes, but nothing decrements it). It is written only for
+  37mm (n=5 player; AI 5 or 4 on easy `Profile+0x164`) and 57mm (n=3 player; AI 3 or 2 on easy), plus rockets/harpoon (n=1), and is read only by `b2CFilter_ShouldCollide`: a roll `< 0.8` disables collisions against aircraft
+  (`0x400`), tactical missiles (`0x4000`) and meta-0x405 bodies, and `< 0.9` against strategic missiles (`0x8000000`). 57mm shells therefore pass through aircraft/tactical missiles 51.2% of the time and strategic missiles 72.9% of
+  the time; 1.151 had no gate against aircraft/tactical missiles and 57mm had 80% pass vs strategic. Details, tables and patch sites: [aa-shell-collision-roll-1151-vs-1163.md](aa-shell-collision-roll-1151-vs-1163.md).
 * **Recoil and flash:** `apply_recoil_` applies an opposite impulse to the root body for the canister cases; the muzzle flash is a separate short-lived body (`timeToLive 5.0`, sprites `flash` / `flash_fire`).
 * **1.163 extra:** `DAT_147fc6fd4` (the second flag besides `BOOL_147eed9ae` in 1.151) divides the flash size by 1.5, and the first branch (case 5) also calls `Random_Int(1,4)` when `param_8 == 0`.
 

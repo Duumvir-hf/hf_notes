@@ -71,13 +71,13 @@ Fields (gun part): `+0x860` loaded rounds (float), `+0x858` reserve rounds (int)
 `CreateShell(body, ..., size A, density rho, n)`: a regular `n`-gon inscribed in an ellipse with half-extents `0.5 * A` x `0.5 * A` (xDir and param_5 are the same number A for the cannon shells), `n = 3` (a **triangle**) for all cannon shells; mass (Box2D, then `/0.05^3`) is `min(w,h) * rho * area`; for a triangle `min(w,h) = 1.5 r`, `area = 1.299 r^2`, `r = A/2`, so `m = 1.949 * rho * r^3`. `BulletImpact__` arguments in the same call: speed factor 1.0, hp 1.0, spread 0.05 (ammo 5, 10, 15) or 0.02 (others).
 | ammo index | calibre | A (size) | rho | n | mass (game units, computed) | shake | notes |
 |---|---|---|---|---|---|---|---|
-| 5 | 37 mm | 1.25 | 2.0 | 3 | 0.95 | 5.0 | `+0x3c0` = Math_MaxOfRandomSamples(5 or 4) timer |
-| 10 | 57 mm | 1.25 | 7.5 | 3 | 3.6 | 7.0 | |
+| 5 | 37 mm | 1.25 | 2.0 | 3 | 0.95 | 5.0 | `+0x3c0` = Math_MaxOfRandomSamples(5, AI 5/4 easy): roll < 0.8 blocks hits on aircraft/tactical missiles, < 0.9 strategic [aa-shell-collision-roll-1151-vs-1163.md](aa-shell-collision-roll-1151-vs-1163.md) |
+| 10 | 57 mm | 1.25 | 7.5 | 3 | 3.6 | 7.0 | `+0x3c0` = Math_MaxOfRandomSamples(3, AI 3/2 easy): 51.2% of shells never hit aircraft/tactical missiles, 72.9% never hit strategic |
 | 15 | 100 mm | 0.25 | 4185.0 | 3 | 15.9 | 7.0 | |
 | 20 | 130 mm | 0.25 | 8317.5 | 3 | 31.7 | 8.0 | |
-| 25 and 40 | 180 mm and 305 mm (shared code) | 0.375 | 6666.7 | 3 | 85.6 | 10.0 | both indices use the same shape |
+| 25 and 40 | 180 mm and 305 mm (1.163 shared code) | 0.375 | 6666.7 | 3 | 85.6 | 10.0 | 1.151: 305mm had its own block `0x1400311a2`/`CreateShell_` `0x1400311f7` with A 0.625, rho 3200, shake 60; 1.163 routes 40 into the 180mm block and reused the old 305mm body for the harpoon |
 | 30 | 203 mm | 0.625 | 1920.0 | 3 | 114 | 15.0 | |
-| 90 | harpoon | 0.625 | 3200.0 | 3 | 190 | 20.0 | also sets flags `0x10015`, changes the shooter's logic to `0x89` |
+| 90 | harpoon | 0.625 | 3200.0 | 3 | 190 | 20.0 | old 1.151 305mm body; also sets flags `0x10015`, changes the shooter's logic to `0x89`, roll n=1 |
 Rockets (51, 52, 54, 55) use A = 2.87, density 507.0 and n = 4, hp 10, ttl 10 (51, 55) or 30 (52, 54), collision mask 7; canister (60: 3 pellets, 70: 6 pellets) A = 1.0 / 2.0 with density 1000, n = 3, pellet speed `rand * 300 * mass` / `rand * 250 * mass`. Muzzle flash: a separate short-lived 4-vertex body (A = 20, density 1.0) with sprites `flash` / `flash_fire`.
 Mass check: muzzle momentum `m * v` for the 180 mm shell is about 85.6 * 700 = 6.0e4 (game units); that is also the recoil impulse the player's ship receives.
 
