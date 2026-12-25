@@ -272,7 +272,7 @@ the cover — which is exactly the reported symptom.
    `QUIT_CANCEL` / `QUIT_RESTART` / `QUIT_SAVEGAME` / `QUIT_LOADGAME` / `QUIT_TITLE` /
    `QUIT_WINDOWS` / `QUIT_CANCEL_LANDING` / `QUIT_TO_EDITOR`, parented to the cursor body
    `g_pHoveredGuiElement` (`0x1403c0d40`), i.e. they follow the pointer.
-4. `Gui_ShowCursorTooltip("QUIT", "cursor_main", ...)`, `displayTextOnCreature_("QUIT")`, and
+4. `Gui_ShowCursor("QUIT", "cursor_main", ...)`, `displayTextOnCreature_("QUIT")`, and
    `0x147fc6fcd = 1` at `0x1401ed3ad`.
 
 The close path `Menu_SetupQuitScreen` `0x140243530` copies the remembered shade values back

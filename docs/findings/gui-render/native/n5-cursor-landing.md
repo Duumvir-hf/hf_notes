@@ -30,7 +30,7 @@ log, `[guess]`. Nothing in the program was modified. The shared Ghidra instance 
 | `0x14004dd50` | `Body_UpdateRenderTransform` | decompile | what `+0x95c/+0x964/+0x96c/+0x970/+0x980/+0x988/+0x98c` hold |
 | `0x14002d7b0` | `Body_UpdateHudMarkers` | decompile | layer formula, the sprite markers, the `+0x8b8`/`+0x8f4` special list |
 | `0x140049570` | `Body_InitDefaultFields` | disassembly | `+0x8b8` starts at 0; only the creature-sprite setters write it |
-| `0x1401c5b40` | `Gui_ShowCursorTooltip` | decompile | the cursor body: name "cursor", stage `0x45`, one sprite in `+0x8c0` |
+| `0x1401c5b40` | `Gui_ShowCursor` | decompile | the cursor body: name "cursor", stage `0x45`, one sprite in `+0x8c0` |
 | `0x14001be50` | `Body_AddSprite` | decompile | appends a `Sprite` to `+0x8c0/+0x8c8/+0x8d0` |
 | `0x140242c10` | `Gui_RemoveCursorTexture` | decompile | cursor tooltip texture list, not the body |
 | `0x1401a9420` | `Gui_DestroyElementsByName` | xref scan over `GUI_ClickFunc` | prefix destroy; the only `PRELANDING` call is the CANCEL branch |
@@ -53,7 +53,7 @@ them below comes from bounded instruction windows, as the blackboard requires.
 
 ### 1. The cursor is an ordinary GUI body with a stage-`0x45` marker
 
-`Gui_ShowCursorTooltip` `0x1401c5b40` builds a new body on each call (it allocates a fresh
+`Gui_ShowCursor` `0x1401c5b40` builds a new body on each call (it allocates a fresh
 `Body` of 0xa40 bytes when the guard at `0x1401c5b7c` holds):
 
 ```text
@@ -482,7 +482,7 @@ Recorded only; nothing was renamed.
 | `0x1402e0a20` | `Hud_DrawChildMarkerFiltered` | `Hud_DrawMarkerSpriteFiltered` | it is the type-2 sprite draw: resolves `owner->sprites[index]`, sets the colour and prepares the quad |
 | `0x1402e0cf0` | `Hud_DrawQueuedSprite` | `Hud_SubmitPreparedSprite` | it only runs `Gfx_QuadSetGeometry` + `HGE+0x2e0` on a 0x28-byte descriptor |
 | `0x14004dd50` | `Body_UpdateRenderTransform` | keep; plate the field meanings (`+0x95c` projected, `+0x964` pre-projection) | the two pointers are swapped in every casual reading |
-| `0x1401c5b40` | `Gui_ShowCursorTooltip` | `Gui_BuildCursorAndTooltip` | it creates the cursor body as well as the text child |
+| `0x1401c5b40` | `Gui_ShowCursor` | `Gui_BuildCursorAndTooltip` | it creates the cursor body as well as the text child |
 | `0x140242c10` | `Gui_RemoveCursorTexture` | `Gui_RemoveCursorTooltipTexture` | it edits the tooltip texture list, not the cursor body |
 | `0x140263540` | `LoadCity?` | `Landing_CommitSelection` | its only UI caller is the PRELANDING_OK branch; the city link and seria load are its body |
 | `0x1401ca120` | `Gui_CreateBlackOverlay` | keep; plate "stage is the creation argument; BeginClear/BeginOpaque never restage" | the restaging assumption is what produced the CCU bug |

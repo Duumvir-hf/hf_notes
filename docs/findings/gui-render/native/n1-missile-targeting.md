@@ -127,7 +127,7 @@ call site, not read from the switch table.)
 
 `changeMissileType` (`0x1402429f0`) is the real "leave targeting" routine despite its name:
 `Gui_DestroyElementsByName("MISSILE_MARK")`, `MISSILE_TARGET->gui_i1 = 0`, click sound,
-`Gui_ShowCursorTooltip("cursor_main", ...)`, `MAP_TARGET_TOOL = 0` (`0x140242be7`).
+`Gui_ShowCursor("cursor_main", ...)`, `MAP_TARGET_TOOL = 0` (`0x140242be7`).
 `Level_ResetGlobalState` (`0x1402cbf32`) and `Gui_ResetButtonDefaults` (`0x1401bc69b`) also
 write 0.
 

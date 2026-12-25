@@ -275,7 +275,7 @@ the overlay, this is the first place to look.
 The mouse cursor is a GUI body like any other, and the map scene draws it **before** the
 clean screen-space seam. That is why a sprite submitted from M11 covers it.
 
-`Gui_ShowCursorTooltip` `0x1401c5b40` creates it:
+`Gui_ShowCursor` (old name `Gui_ShowCursorTooltip`) `0x1401c5b40` creates it:
 
 ```text
 body = New(0xa40); Body::Body_Constructor(body, false)
@@ -854,7 +854,7 @@ shake.
   `highfleet-allies/ally/src/ally_reticles.rs` calls `SPRITE_SCALE` and writes `1.0` to.
   Which of the two the renderer reads is not established.
 * Whether `HGE` (`0x143a119e0`) and `newValidHGE` (`0x1439e8670`) hold the same object.
-* The cursor body's art is whatever `Gui_ShowCursorTooltip` was last called with
+* The cursor body's art is whatever `Gui_ShowCursor` (old name `Gui_ShowCursorTooltip`) was last called with
   (`cursor_main`, `cursor_land`, `cursor_wheel`, `cursor_ruler`, ...). Which function keeps the
   body positioned at the pointer was not traced; `Gui_GetHoveredElementPosition` (`0x140188b00`)
   is used at creation only.

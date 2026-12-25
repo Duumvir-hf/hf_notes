@@ -289,7 +289,7 @@ Immediately after the transform call, loop B does:
 So `Body+0x954` is uploaded, **per marker body, right before that body's markers are
 drawn**, into `floatParam1` of the two map HUD shaders `0x143a13a20` and `0x143a13a30`.
 `Body_InitDefaultFields` writes `1.0` at `0x140049b43`; the GUI builders that care write
-`0.0` (`Gui_ShowCursorTooltip` `0x1401c5c9d`, `Gui_ShowHelpIcon` `0x1401ff1ac`) or `0.5`
+`0.0` (`Gui_ShowCursor` `0x1401c5c9d`, `Gui_ShowHelpIcon` `0x1401ff1ac`) or `0.5`
 (`Dialog_BuildBriefingPanel`, `Radio_BuildContactMessage`). `MapMode_BindCargoPanel` also
 writes `+0x954` at `0x140270641` / `0x1402707aa` (element not identified).
 

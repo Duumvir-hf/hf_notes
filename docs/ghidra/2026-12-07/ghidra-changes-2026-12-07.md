@@ -148,7 +148,7 @@ Which state is loaded is decided by the four name fields, as recorded in the ear
 `Gui_ActivateElement` / `Gui_DeactivateElement` resolve `backnameChecked` `+0xb18` /
 `backname` `+0xab8`.
 
-**Cursor.** `Gui_ShowCursorTooltip` (`0x1401c5b40`) creates the cursor body with
+**Cursor.** `Gui_ShowCursor` (old name `Gui_ShowCursorTooltip`) (`0x1401c5b40`) creates the cursor body with
 `stage = 0x45`, name `"cursor"`, `gui = 1`, `scalable = 0`, and points the global link
 `0x1403c0d38` at it (`SetLink` `0x140194de0` keeps the node at `+0x8`). The map scene's stage
 loop runs `0x3c..0x45` and calls `Body_UpdateRenderTransform` (`0x14004dd50`) per body just
