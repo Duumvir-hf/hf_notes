@@ -159,6 +159,11 @@ One self-contained note per question; each ends with unknowns or a live-test rec
 | [docs/findings/engine/gui-shell-initializer-frame.md](findings/engine/gui-shell-initializer-frame.md) | the `+0x2c0` GUI shell initializer frame as RE evidence (not safe with stack arguments from Patchy callbacks), why a wrong font argument leaves a visible-but-empty control, and the HGBB direct-field shop/icon recipe |
 | [docs/findings/engine/supplies-room-hover-tooltip.md](findings/engine/supplies-room-hover-tooltip.md) | the supplies-room hover/pick chain, why a `gui = 1` item never hovers, `Body_AddSprite`/`Gui_DrawScaledShape` geometry, the `Tex_Extra` icon path, the correction to `Serialize`, the manual native-shaped tooltip, and the depth rule (`Body.z` places an element on a painted layer, sprite `+0x64` does not) |
 
+### Performance
+| Read | For |
+|---|---|
+| [docs/findings/performance/battle-performance-gpu-multicore.md](findings/performance/battle-performance-gpu-multicore.md) | per-frame battle task/hot-path map with addresses, measured evidence (Nov 2026), GPU candidate verdicts (FX particles conditional; gameplay/Box2D rejected), multicore rejection, and the measure-first plan |
+
 ## Mods
 Status, repo and page for every mod: [docs/mods/README.md](mods/README.md).
 
