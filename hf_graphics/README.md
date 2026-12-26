@@ -42,7 +42,7 @@ existing data directory, linked below rather than duplicated.
 | Custom GUI | [Implementation guide](custom-gui-implementation.md) (draw/click pipeline, struct offsets, bug causes), [reading `Gui_RenderElementPass`](render-element-pass-decompiler-notes.md), [automation view: fields, registry, click and input path](../docs/findings/gui-render/gui-layout.md) |
 | Strategic map | [Full draw pipeline for map elements](strategic-map-draw-pipeline.md), [panel shake, the knob + shadow stack, sprite lightness and the cursor draw order](strategic-map-gui.md) |
 | Click routing | [GUI_ClickFunc](click-func.md), [archived analysis/corrections](click-func-analysis.md) |
-| Combat HUD | [Callouts and colours](battle-hud-callouts.md), [ship panels](battle-ship-panels.md), [the panel's render pass: target clear, composites, sprite path](battle-panel-render-pass.md) |
+| Combat HUD | [Callouts and colours](battle-hud-callouts.md), [ship panels](battle-ship-panels.md), [the panel's render pass: target clear, composites, sprite path](battle-panel-render-pass.md), [the 3 s spawn world preview (`Scene_RenderView`) and the main-view jump-scare](battle-spawn-preview.md) |
 | Probe observations | [Seam tests](seam-test-run-1.md), [UI events and screens](ui-events-and-screens.md) |
 | Raw evidence | [GUI capture](../docs/data/rendering/gui-dump-precombat-ammo-2026-10-16.txt), [GUI_ClickFunc catalog](../docs/data/rendering/clickfunc-elements.tsv) |
 | Engine, shaders and assets | [HGE interface](../docs/engine-hge.md), [native structures](../docs/structures.md), [formats](../docs/formats.md), [content](../docs/content.md) |

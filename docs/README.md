@@ -72,7 +72,7 @@ proposal. Old `docs/rendering/` pages forward to the canonical copies.
 | [Fonts](../hf_graphics/fonts.md), [images and sprites](../hf_graphics/images-and-sprites.md) | resource inventories, formats, metrics, observed rendering, and the depth fields (`Body.z` and sprite `+0x64`) |
 | [GUI evidence](../hf_graphics/gui-elements.md), [pre-combat screen](../hf_graphics/precombat-screen.md) | original construction and screen research, with current guidance |
 | [GUI_ClickFunc](../hf_graphics/click-func.md), [archived review](../hf_graphics/click-func-analysis.md) | dispatch catalog, hook and corrections |
-| [HUD callouts](../hf_graphics/battle-hud-callouts.md), [ship panels](../hf_graphics/battle-ship-panels.md) | native HUD colour and preview research |
+| [HUD callouts](../hf_graphics/battle-hud-callouts.md), [ship panels](../hf_graphics/battle-ship-panels.md), [spawn world preview](../hf_graphics/battle-spawn-preview.md) | native HUD colour and preview research; the 3 s `Scene_RenderView` camera preview and its main-view leak |
 | [Seam runs](../hf_graphics/seam-test-run-1.md), [UI events/screens](../hf_graphics/ui-events-and-screens.md) | original probe observations |
 
 ## Findings
