@@ -59,7 +59,7 @@ Item names (Zenith, A220, Pytor, Khiva) are the game's own. Category tags: Bug, 
   * Spawn function and its two call sites (`0x140036c68`, `0x140036886`) found (sixth argument): [cluster-bomblet-ttl.md](findings/combat/cluster-bomblet-ttl.md). TTL source at the second call site not traced; not applied or run in game.
 * **[Mod Scope]** Damage model: calibers above 30 mm should not destroy missiles (Zenith), aircraft, rockets (A220) or cannon shells in a single shot. *(partial: mechanism pieces located, no mod)*
   * Starts from the `Ammo` fields (`explosivePower`, `penetrativePower`, `apDrag`) and `BulletImpact__`: [findings/firing-and-shells.md](findings/combat/firing-and-shells.md), [findings/ammo-1151-vs-1163.md](findings/combat/ammo-1151-vs-1163.md).
-  * 1.163 multiplies area damage x5 on bodies with an aircraft-logic pointer (aircraft and missiles) [code, not live-tested]: [findings/explosion-damage-1151-vs-1163.md](findings/combat/explosion-damage-1151-vs-1163.md).
+  * 1.163 multiplies area damage x5 on aircraft bodies only (bodies with an `AircraftLogic` pointer at `+0xa20`; missiles are not affected) [code, not live-tested]: [findings/explosion-damage-1151-vs-1163.md](findings/combat/explosion-damage-1151-vs-1163.md).
 * **[Mod Scope]** Acceleration and top-velocity modification for rockets (A220). *(partial: constants located, no mod)*
   * Rocket speed lives partly in the `Ammo` record (`speed` 150) and partly in the guidance branch of `creatureLogic` (logic id 130); `FireShell` sets `logicF2 = 1.5`: [findings/firing-and-shells.md](findings/combat/firing-and-shells.md).
 
