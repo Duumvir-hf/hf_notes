@@ -18,6 +18,7 @@ CCU strategic shelling, native map shake, Combat level scaling and tactical HUD 
 
 - [Shell detonation paths](shell-detonation-paths.md)
 - [Shell and sprite brightness/opacity](shell-sprite-brightness.md) — 180 mm light power, FX particle RGBA, and why `Body.opacity` is not the flash control
+- [Tracer size and flak threat thresholds are lazily cached from named ammo rows](tracer-size-and-flak-threshold-caches.md) — editing `explosive_power` of `ITEM_AMMO_57/100/130/180/203MM` changes global tracer widths and the KAZ threat gate; explains the 37 mm and old 203 mm tracer-size bugs
 - [Blast and penetration](blast-and-penetration.md)
 - [Explosion damage: 1.151 versus 1.163](explosion-damage-1151-vs-1163.md)
 - [Contact damage and fire](contact-damage-and-fire.md)
