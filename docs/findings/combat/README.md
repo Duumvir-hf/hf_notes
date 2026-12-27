@@ -20,6 +20,7 @@ CCU strategic shelling, native map shake, Combat level scaling and tactical HUD 
 - [Shell and sprite brightness/opacity](shell-sprite-brightness.md) — 180 mm light power, FX particle RGBA, and why `Body.opacity` is not the flash control
 - [Blast and penetration](blast-and-penetration.md)
 - [Explosion damage: 1.151 versus 1.163](explosion-damage-1151-vs-1163.md)
+- [Proxy-fuse shells (`_PROXY`, logic 160): 1.151 versus 1.163](proxy-shell-damage-1151-vs-1163.md) - fragment counts/explosive/damage, missile HP, collision flags, and the `Body_AreaDamageFromBlast` hook to reduce proxy damage against missiles/planes
 - [Contact damage and fire](contact-damage-and-fire.md)
 - [Combat missile launch](combat-missile-launch.md)
 - [Flares and missiles](flares-and-missiles.md)

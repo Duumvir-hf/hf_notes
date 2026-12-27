@@ -62,6 +62,8 @@ Item names (Zenith, A220, Pytor, Khiva) are the game's own. Category tags: Bug, 
   * 1.163 multiplies area damage x5 on bodies with an aircraft-logic pointer (aircraft and missiles) [code, not live-tested]: [findings/explosion-damage-1151-vs-1163.md](findings/combat/explosion-damage-1151-vs-1163.md).
 * **[Mod Scope]** Acceleration and top-velocity modification for rockets (A220). *(partial: constants located, no mod)*
   * Rocket speed lives partly in the `Ammo` record (`speed` 150) and partly in the guidance branch of `creatureLogic` (logic id 130); `FireShell` sets `logicF2 = 1.5`: [findings/firing-and-shells.md](findings/combat/firing-and-shells.md).
+* **[Mod Scope]** Reduce proxy-fuse (`_PROXY`, logic 160) damage against missiles (optionally aircraft), especially the cheap 100mm proxy, without touching collision filtering. *(partial: mechanism and hook site located, no mod)*
+  * 1.163: base E 14 / 20 / 82 for 100 / 130 / 180mm, `n = clamp(E*0.25, 5, 15)` = 5 / 5 / 15 fragments of `E/n`, per-fragment centre damage 16.7 / 20.0 / 23.4; a 20 HP tactical missile (Zenith) dies to 2 x 100mm fragment hits or one 130/180mm fragment hit (1.151: 10 fragments, 11.8 / 14.1 / 28.6, 5% strategic flag). Hook `Body_AreaDamageFromBlast` (1.163 `0x14002cdc0`, 1.151 `0x14002dca0`): victim `RCX`, exploder `RDX`, base damage `XMM2`; scale `XMM2` for category `0x4000` / `0x8000000` (optionally `0x400`) victims and logic-160 / `meta & 0x405` exploders. Full table and recipe: [proxy-shell-damage-1151-vs-1163.md](findings/combat/proxy-shell-damage-1151-vs-1163.md).
 
 ### Content pipeline
 * Inject names/descriptions and part definitions at runtime instead of editing game files (removes the Python step and the update-overwrite problem).
