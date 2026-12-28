@@ -13,6 +13,7 @@ CCU strategic shelling, native map shake, Combat level scaling and tactical HUD 
 - [Ammo: 1.151 versus 1.163](ammo-1151-vs-1163.md)
 - [Gun-ammo funding and refund](gun-ammo-funding-and-refund.md)
 - [Elevation rules: 1.151 versus 1.163](elevation-rules-1151-vs-1163.md)
+- [Ship AA versus aircraft: 1.151 versus 1.163](plane-on-ship-engagement-1151-vs-1163.md) — gun reach table raised 1.6-2x, aircraft fire gate 2R -> max(2R, 3000), Bombers pickup cap 1500, wider 1.163 aircraft target filter, AA interceptor launch limits, shell dud roll
 
 ## Projectiles and damage
 
