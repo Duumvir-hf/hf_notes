@@ -72,7 +72,7 @@ price and rarity; `DefineAmmos 0x140256f10`): **100mm E = 14, 130mm E = 20, 180m
     (`0x140263300`) blocks a collision only when this flag is 0 **and** the other body is category `0x8000000`
     (strategic launch); so player proxy fragments pass 5% vs strategic missiles, 100% vs everything else.
   - 1.151 has no `/5` armour rule in `Body_AreaDamageFromBlast 0x14002dca0` (1.163 rule: armoured victim, exploder
-    `meta & 0x405 == 0x405`, explosive < 100).
+    `meta & 0x405 == 0x405`, explosive < 100); consequences for proxy-vs-armour in s2b.
 
 Per-version table for `_PROXY` bursts (E = base explosive; player's shell, owner factor 1.0):
 
@@ -85,6 +85,37 @@ Per-version table for `_PROXY` bursts (E = base explosive; player's shell, owner
 So 1.163 halves the fragment count of 100/130mm and raises the per-fragment damage (same total explosive), makes
 180mm 15 smaller fragments, and changes the strategic-missile gate from 5% per fragment (1.151) to 57% of bursts
 (1.163). Any balance work has to account for both.
+
+## 2b. Armour: 1.151 full damage, 1.163 divides fragment blast by 5
+
+This is the answer to the recollection that `_PROXY` hurt armour much more in 1.151 than in 1.163. The 1.163
+`Body_AreaDamageFromBlast` (`0x14002cdc0`) has an extra step after computing `iVar7 = floor(5 * baseDamage * (1 -
+d/R)^2)`:
+
+* if the victim is armoured (`Stats category (+0xb0) & 0x2`, e.g. `MDL_ARMOR*` plates), the exploder exists,
+  `(exploder->meta (&0x1c0) & 0x405) == 0x405`, and `exploder->explosivePower (+0x2dc) < 100`, then the damage is
+  divided by five: `floor(iVar7 / 5)` (the decompile's "if `(uVar6 >> 1 & 1)` ... divide by 5" block; the probe log
+  line for an ordinary shell reads `meta=0x0d /5=N`, because `0x0d` does not satisfy the `0x405` mask).
+* Proxy fragments satisfy both conditions: `Projectile_ExplodeAndCluster` sets `meta |= 0x405` and passes `E/n`
+  = 2.8 / 4.0 / 5.47 (all < 100) for the three calibres. So **every 1.163 proxy fragment blast is /5 against armour**.
+  The parent shell (`meta = 0x0d` from `BulletImpact__`) does NOT get `/5`; only its fragments do.
+* The 1.151 area routine (`0x14002dca0`) has **no corresponding rule** (recorded in
+  `explosion-damage-1151-vs-1163.md`; its `Projectile_ExplodeAndCluster 0x14002c170` also sets `meta |= 0x405` on the
+  fragments, but the 1.151 area routine never reads the flag).
+
+Integer centre damage per fragment vs an armour plate (player's shell, k = 1.0; `floor(10 * sqrt(E/n))`, then the
+1.163 `/5` floor):
+
+| calibre | 1.151 per fragment (full) | 1.151 fragments | 1.163 pre-/5 | 1.163 per fragment after /5 | 1.163 fragments |
+|---|---|---|---|---|---|
+| 100mm | 11 | 10 | 16 | **3** | 5 |
+| 130mm | 14 | 10 | 20 | **4** | 5 |
+| 180mm | 28 | 10 | 23 | **4** | 15 |
+
+So per fragment 1.151 did ~3.7x / 3.5x / 7x the 1.163 damage to armour, and for 100/130mm it also had twice as many
+fragments per burst. This `/5` rule (an addition in 1.163, not a 1.163 nerf of 1.151) is the reason 1.151 proxy felt
+brutal against armour. The 1.163 static reading is from 2026-12-27/29; the 1.151 no-rule statement is from the earlier
+2026-11-25/27 read (the 1.151 program was not open for a fresh re-disassembly on 2026-12-29).
 
 ## 3. Blast damage arithmetic and target HP [code + test-install data]
 
