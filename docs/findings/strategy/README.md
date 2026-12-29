@@ -7,6 +7,7 @@
 - [Enemy and campaign ship pools](enemy-ship-pools.md)
 - [Fleet altitude controls radar range](fleet-altitude-and-detection.md)
 - [Group counts (convoy / SG / tactical spawn counts)](group-counts.md)
+- [Empty city name bug (`0xCCEGIDDO` city-name entry)](empty-city-name-bug.md)
 - [Level .seria scenario dispatcher](level-seria-dispatcher.md)
 - [Skirmish and PVP modes: EditorSkirmish, CombatSkirmish, city hub and migration](skirmish-mode.md)
 - [Player and NPC worldviews (character traits)](worldview-traits.md)
