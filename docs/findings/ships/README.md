@@ -7,5 +7,6 @@
 - [Ship serializer](ship-serializer.md)
 - [Battle allies](battle-ally.md)
 - [Ship removal and battle results](ship-removal-and-battle-result.md)
+- [Escape-pod damage popup in v1.0](escape-pod-damage-popup.md)
 
 Related: [mercenary ships](../strategy/mercenary-ships.md), [pre-combat screen](../../rendering/precombat-screen.md), [hf_ally mod](../../mods/hf-ally.md).
