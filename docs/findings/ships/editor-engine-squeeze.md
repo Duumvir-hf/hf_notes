@@ -1,8 +1,9 @@
 # Editor engine squeeze and triangular-ferma 3x2 exploit (1.163)
 
-Status: cause read 2026-12-30 [code]; reproduced in play [game]; fixed by `hf_no_squeeze` probe10,
-play-checked 2026-12-30 ("works; it still snaps the assembly, but doesn't allow placing it. very
-good") [game]. Addresses are 1.163, image base `0x140000000`. 1.151 not ported.
+Status: cause read 2026-12-30 [code]; reproduced in play [game]; fixed by `hf_no_squeeze` v0.1.0
+(probe12), play-checked 2026-12-30 ("works, nice.") [game]; public release
+https://github.com/Duumvir-hf/hf-no-squeeze/releases/tag/v0.1.0. Addresses are 1.163, image base
+`0x140000000`. 1.151 not ported.
 
 Related: [editor-snap-attach-stale-pair.md](editor-snap-attach-stale-pair.md),
 [slot-couplings.md](slot-couplings.md), `hf_multi_joint/docs/DESIGN.md`,
@@ -17,10 +18,11 @@ Two independent holes let two medium modules overlap in one editor footprint:
    (fuel/ammo/generator/quarters) are layer `2`; `4 & 2 == 0`, so their polygons are never
    compared. Cannons have layer `6` (`2|4`), which is why the exploit needs a gimballed engine
    rather than a gun.
-2. **No post-delete / held-subtree validation.** `Shift+LMB` deletion kills one hull block without
-   revalidating the fuel/ammo `MODUL` bodies that lose one of their paired slots; the merge check
-   only runs `Body_CheckAllPartsWithinRange` on the two bodies owning the snapped slot pair. And
-   the final click uses `Editor_AttachPartToBody` without re-running the merge overlap check.
+2. **No post-delete / held-subtree validation.** `Shift+LMB` selects a hull block and DEL kills
+   the selection through `Editor_HandleEscapeKey` -> `Editor_DeleteAllParts` without detaching the
+   fuel/ammo `MODUL` bodies that occupy its slots; the merge check only runs
+   `Body_CheckAllPartsWithinRange` on the two bodies owning the snapped slot pair. And the final
+   click uses `Editor_AttachPartToBody` without re-running the merge overlap check.
 
 The triangular `MDL_FERMA2X2_04` / `MDL_HARD2X2_04` exploit is the same layer gap applied to two
 ferma parts whose 2x2 bounding squares overlap by one cell (`3.571`) while their triangular
@@ -71,12 +73,20 @@ meshes do not intersect.
 1. Two horizontal `MDL_FERMA2X1_01` stacked = a 2x2 grid of `0x449` slots (each 2x1 ferma has two
    master-only `0x449` slots at `(±1.786,0)`). Two vertical `MDL_FUEL_01` (2x1, two slave `0x449`
    slots) span both fermas: each fuel pairs its two slots one-to-one with the two fermas.
-2. `Shift+LMB` deletion kills one ferma through `Body_Kill 0x140049ea0` -> `Body::KillAndQueueDead
-   0x1402805e0`: it kills the body's own tree children (the fuels are siblings under the ship
-   Frame, so they survive), clears every incoming `Link` pointing at the dead body
-   (`SetLink(link, 0)`; the fuels' slot `+0x58` nodes become 0 while `m_bind +0x80` stays stale
-   0x449), and pushes the body to the dead list. It never calls
-   `Body_CheckAllPartsWithinRange 0x1400c0e50` on the remaining fuel/ammo containers.
+2. `Shift+LMB` adds the ferma to the editor selection roster (`Editor_ToggleSelectionAtPoint
+   0x1400dac70`; roster `CVec<Link>` at `0x1403ef3a0` if `0x1403ef370 != 0` else `0x1403ef3d0`,
+   stride `0x18`, body pointer at Link+8). DEL (VK_DELETE `0x2e`) released reaches
+   `Editor_HandleEscapeKey 0x140189fa0`, which calls `Editor_DeleteAllParts 0x1400daaf0` at
+   `0x14018a01a` (`E8 D1 0A F5 FF`). Despite its name it deletes the selection roster: every
+   unprotected (`checkShipPartFlagActive(body, 0x40)` false) non-GUI entry is killed through
+   `vtable+0x48` (`Body_Kill 0x140049ea0`) -> `Body::KillAndQueueDead 0x1402805e0`. That kills
+   the body's own tree children (the fuels are siblings under the ship Frame, so they survive),
+   clears every incoming `Link` pointing at the dead body (`SetLink(link, 0)`; the fuels' slot
+   `+0x58` nodes become 0 while `m_bind +0x80` stays stale 0x449), pushes the body to the dead
+   list, and never detaches the slot occupants or calls `Body_CheckAllPartsWithinRange
+   0x1400c0e50` on the remaining fuel/ammo containers. (Right-click while holding a part kills it
+   through a separate `Editor_MouseButtonHandler 0x1400bbf1a` branch; LMB pickup already detached
+   the occupants, so that path does not reproduce the exploit.)
 3. The bugged 2x1 ferma now holds two fuels, each with only one paired slot and one dangling
    `0x449` slot. `LMB` pickup does not produce this because `Body_PickUpForDrag 0x140185ff0`
    explicitly detaches occupants whose `m_bind & 2` OR `Part_IsFuelOrAmmoContainer(occupant)`.
@@ -110,13 +120,16 @@ meshes do not intersect.
   and `(0,10.714)` angle 0 (`MDL_ENGINE_04` loose root body at `(0,10.714)`, joint type 1 motor,
   `0x7d3<->0x92`). All four `0x649` cells on both triangles are unbound.
 
-## Fix: `hf_no_squeeze` (private probe10, 1.163 only)
+## Fix: `hf_no_squeeze` v0.1.0 (1.163 only, public)
 
-DLL `hf_no_squeeze_v0.1.0_probe10.dll` (217088 B, SHA-256
-`B27DDDA96A34E18C3ABCC3C18D8AF8BF78215F6C7457A5DF8D3F5DD2586FE527`), source
-`AI funnies/hf_no_squeeze`, active in `163 Highfleet/Modloader/mods`. Leaves
+Source repo `https://github.com/Duumvir-hf/hf-no-squeeze` (public, `main`), release `v0.1.0`
+with `hf-no-squeeze-v0.1.0.zip` (112347 B, SHA-256
+`C7E0611FA8A01199E3D96FEC9995EFAB5A18ADE1B4111B1453DBF79B534D0AD6`); DLL `hf_no_squeeze.dll`
+232448 B SHA-256 `D7350FDD92FB31F0BD387D110EAF59BCC49A1D1B84F4F911976DC8B412FD9D96`. Source
+`AI funnies/hf_no_squeeze`, workspace copy `hf_no_squeeze/docs/DESIGN.md`. Leaves
 `Body_IsMountedOrPaired`/`Body_TryAttachBodies`/`parts.seria`/battle collision untouched, so
-`hf_multi_joint`'s multiple joint slots per block keep working.
+`hf_multi_joint`'s multiple joint slots per block keep working. Three hooks (merge overlap,
+attach gate, DEL selection cleanup).
 
 ### Hook 1: extend the placement overlap check (`0x1400c1a16`)
 
@@ -140,6 +153,12 @@ Replace the 6-byte `CALL [RAX+0x1b0]` with a patchy detour trampoline that:
      back to the master Frame body, so the fixture transform is stale and it can return false.
      Log evidence probe4: generator `b2f=0x704aa330 b2b=0x4f0a7b10`, engine
      `b2f=0x704aa2d0 b2b=0x4f0a7a50`, `overlap=false` despite overlapping meshes.
+    - probe11 refinement: for engine-like (layer bit 4 set, bit 2 clear) vs module-like (bit 2
+      set, bit 4 clear) pairs, test the module mesh against a synthetic 2x2 engine footprint box
+      (half-extent 3.429, same as the FERMA2X2 mesh, transformed by engine `+0xe8`) instead of the
+      engine's 3-block-tall mesh. Probe10's full-mesh test false-rejected a generator placed in
+      the adjacent 2x2 block above/below an engine; engine-vs-gun/engine stays on the vanilla
+      full-mesh layer-4/layer-6 checks.
 
 ### Hook 2: attach gate (`0x1400bc0f3`)
 
@@ -166,6 +185,33 @@ with a trampoline that:
   array + Frame children) with the same extra layer + fixture/mesh geometry test; any overlap
   logs `ATTACH REJECT` and returns 0.
 
+### Hook 3: DEL selection cleanup (`0x14018a01a`)
+
+Wrap the 5-byte call `E8 D1 0A F5 FF` (`CALL Editor_DeleteAllParts 0x1400daaf0` inside
+`Editor_HandleEscapeKey 0x140189fa0`, VK_DELETE branch) with `sub rsp,0x20`,
+`absolute_call(delete::cleanup_selected_delete)`, `absolute_call(Editor_DeleteAllParts)`,
+`add rsp,0x20`, jump to `0x14018a01f`. The site's RSP is 16-byte aligned before the call.
+
+`cleanup_selected_delete` reads the active selection roster (same `0x1403ef3a0/0x1403ef3d0`
+rule) and, for every selected non-protected, non-GUI Body-derived entry whose master `+0x88` is
+Body-class (`code & 0x0f == 0x0f`), mirrors `Body_PickUpForDrag 0x140185ff0`'s editor de-mount:
+
+1. First pass over `body+0x350..+0x358` slots: for occupied slots with `slot+0x80 m_bind & 2`,
+   call `Body_DetachFromNode 0x1402dcf30` (clears the slot occupant and queues the joint dead);
+   for slot index 0 also call `Part_RemoveRotorParts 0x14004e870` on the non-null `slot+0x70`
+   master node.
+2. Second pass: for every remaining occupant at `slot+0x58` with `m_bind & 2` or
+   `Part_IsFuelOrAmmoContainer 0x140049d00` true, remove it from master (`vtable+0x68` =
+   `0x140281080`, tailcall to master `vtable+0x60`) and add it to `Level_m_world`
+   (`*0x147fc6f88`, vtable `+0x50`, args world/part/0/0). Occupants that are themselves selected
+   and occupants whose master is no longer Body-class (already moved to the world by an earlier
+   selected body) are skipped.
+
+This drops the fuel/ammo containers out of the Frame as loose world parts before the selected
+hull block is killed, so no container stays attached with a dangling slot. Probe12 play check:
+"works, nice." Ordinary DEL, antenna/Frame/protected-part behaviour and multi-joint layouts are
+unchanged.
+
 ### Trampoline traps hit while building this
 
 - **Do not save the moved-body pointer at `[rsp]` after `sub rsp,0x20`.** At the `0x1400c1a16`
@@ -184,15 +230,19 @@ with a trampoline that:
 
 ## Verification / test recipe
 
-- With probe10 active in `163 Highfleet\Modloader\mods`:
+- With `hf_no_squeeze` v0.1.0 active in `163 Highfleet\Modloader\mods` (verified in play
+  2026-12-30 on probe12, "works, nice."):
   - `shitter.seria` triangle layout: prebuilt generator assembly can hover/snap, but clicking
     placement is refused (`ATTACH REJECT` in Modloader log); legal placement away from the engine
-    works.
+    works, including a generator in the adjacent 2x2 block above/below an engine (probe11).
   - Shift+LMB squeeze sequence: attaching the bugged ferma assembly is refused; hull-layer
     contacts and all normal layer-2 overlaps behave as vanilla.
+  - Shift+LMB select one ferma of two stacked 2x1 fermas with two vertical `MDL_FUEL_01`, then
+    DEL: logs `DEL cleanup selection count=...` and `DEL detach occupant=... container=true`;
+    the fuels drop loose into the world instead of staying attached with a dangling slot.
   - Multi-joint layouts (multiple joint slots on one ferma) unaffected; `Body_IsMountedOrPaired`
     is not hooked by this mod.
 - Existing designs that already contain the overlap (e.g. `shitter.seria` as saved) still load;
-  only new editor placements/attaches are rejected. Battle physics/meshes/layers unchanged.
-- Not done: 1.151 addresses, cleanup of probe logging, folding into `hf_multi_joint` /
-  `hf_extended_editor` / QoL.
+  only new editor placements/attaches are rejected and DEL deletions cleaned. Battle
+  physics/meshes/layers unchanged.
+- Not done: 1.151 addresses, folding into `hf_multi_joint` / `hf_extended_editor` / QoL.
